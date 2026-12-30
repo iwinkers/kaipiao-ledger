@@ -198,8 +198,8 @@ struct AppSettingsView: View {
             Form {
                 appearanceSection
                 securitySection
-                updateSection
                 cloudSection
+                updateSection
             }
             .formStyle(.grouped)
         }
