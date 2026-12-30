@@ -68,6 +68,8 @@ tools/build_release.sh --install
 发布 `vX.Y.Z` 形式 tag 的 Release 并上传 `.zip` / `.dmg` 附件即可被识别（附件优先级 dmg > pkg > zip）。
 应用搭使用**匿名** GitHub API，因此仓库需可公开访问；私有仓库无法被其检测更新。
 
+> Release 附件名用 ASCII（如 `KaipiaoLedger-<版本>.zip`）：实测通过 API 上传中文文件名时，非 ASCII 字符会被 GitHub 清洗成 `-<版本>.zip`（Release 标题/正文的中文不受影响）。zip 内的 `少年先生的会计助手.app` 仍是中文名，不影响安装与应用搭按 `.zip` 后缀识别。本地 `dist/` 产物可保留中文名，上传前改成 ASCII 即可。
+
 ## 数据与隐私
 
 - 真实公司数据来自 `Resources/seed.json`（仅首次启动导入）以及运行期加密库 `~/Library/Application Support/KaipiaoLedger/vault.dat`。`seed.json` 含税号、密码与银行账号，**不纳入 git，也不随公开发布的安装包分发**。
