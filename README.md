@@ -89,6 +89,7 @@ tools/build_release.sh --install
 
 ## 版本
 
+- 1.2.1：设置面板中「iCloud Drive 可用」与「上次同步时间/同步进度」合并为同一行，去掉重复状态图标。
 - 1.2.0：点击侧边栏版本号检查并安装更新（GitHub Release + 镜像下载 + 校验 + 退出替换重启）。
 - 1.1.2：声明应用搭更新源 `GHUpdateRepo`；新增去数据化发布脚本 `tools/build_release.sh`；缺少内置 `seed.json` 时改为空库启动而非报错。
 - 1.1.1：第一栏（品牌 / 搜索 / 公司信息）宽度固定为 280pt，不再可拖拽分隔条改宽。

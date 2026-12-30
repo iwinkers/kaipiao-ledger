@@ -220,7 +220,7 @@ struct AppSettingsView: View {
 
     private var cloudSection: some View {
         Section("iCloud 同步") {
-            availabilityRow
+            statusRow
 
             if cloud.enabled {
                 enabledContent
@@ -241,35 +241,39 @@ struct AppSettingsView: View {
         }
     }
 
+    /// iCloud 可用性与同步状态合并为一行：左侧账号/驱动器状态，右侧最近同步进度或时间。
     @ViewBuilder
-    private var availabilityRow: some View {
+    private var statusRow: some View {
         HStack(spacing: 8) {
             Image(systemName: cloud.isAvailable ? "checkmark.icloud.fill" : "xmark.icloud.fill")
                 .foregroundStyle(cloud.isAvailable ? .green : .orange)
             Text(cloud.isAvailable ? "iCloud Drive 可用" : "未检测到 iCloud Drive")
                 .font(.subheadline)
-            Spacer()
+                .lineLimit(1)
+
+            if cloud.enabled {
+                Spacer(minLength: 12)
+                if cloud.syncing {
+                    ProgressView().controlSize(.small)
+                    Text("正在同步…")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text(timeText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+            } else {
+                Spacer()
+            }
         }
     }
 
     @ViewBuilder
     private var enabledContent: some View {
-        HStack(spacing: 8) {
-            if cloud.syncing {
-                ProgressView().controlSize(.small)
-                Text("正在同步…")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                Text(timeText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-        }
-
         if let err = cloud.lastError, !err.isEmpty {
             Label(err, systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote)
