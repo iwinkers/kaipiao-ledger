@@ -62,9 +62,9 @@ struct BrandHeader: View {
     private var versionText: String { AppVersion.display }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 11) {
             Button(action: onTapIcon) {
-                BrandIcon(size: 44)
+                BrandIcon(size: 40)
             }
             .buttonStyle(.plain)
             .focusable(false)
@@ -72,9 +72,8 @@ struct BrandHeader: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("少年先生的会计助手")
-                    .font(.system(size: 17.5, weight: .semibold))
+                    .font(.system(size: 19.5, weight: .semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
                 Button {
                     updater.checkForUpdates()
                 } label: {
@@ -106,6 +105,7 @@ struct BrandHeader: View {
                 .animation(.easeInOut(duration: 0.15), value: hoveringVersion)
                 .animation(.easeInOut(duration: 0.2), value: updater.hasUpdate)
             }
+            .frame(height: 40)
             Spacer(minLength: 0)
 
             Button(action: onLock) {
@@ -118,9 +118,9 @@ struct BrandHeader: View {
             .focusable(false)
             .help("立即锁定")
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 14)
+        .padding(.top, -5)
+        .padding(.bottom, 8)
     }
 }
 
@@ -138,7 +138,7 @@ struct GlassSearchField: View {
                 .foregroundStyle(.secondary)
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13.5))
+                .font(.system(size: 14))
                 .focused($focused)
             if !text.isEmpty {
                 Button {
@@ -154,8 +154,40 @@ struct GlassSearchField: View {
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 0.8))
+        .glassCapsule()
+    }
+}
+
+// MARK: - 液态玻璃胶囊底
+
+/// 与「少年先生的电台」搜索框同款胶囊：macOS 26 用原生液态玻璃，旧系统回退材质。
+struct GlassCapsule: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    var clear: Bool = false
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            let glass = (clear ? Glass.clear : Glass.regular).interactive()
+            content
+                .glassEffect(glass, in: .capsule)
+                .overlay(
+                    Capsule().strokeBorder(
+                        colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07),
+                        lineWidth: 0.8
+                    )
+                )
+        } else {
+            content
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 0.8))
+        }
+    }
+}
+
+extension View {
+    func glassCapsule(clear: Bool = false) -> some View {
+        modifier(GlassCapsule(clear: clear))
     }
 }
 

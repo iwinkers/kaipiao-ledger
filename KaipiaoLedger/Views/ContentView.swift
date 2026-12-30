@@ -33,6 +33,8 @@ struct ContentView: View {
     @State private var selection: UUID?
     @State private var navItem: NavItem? = .companies
     @State private var showAdd = false
+    @Environment(\.controlActiveState) private var controlActiveState
+    @Environment(\.colorScheme) private var colorScheme
 
     private var results: [Company] {
         // 列表按复制使用频率排序（无使用记录时回退原始序号）。
@@ -40,24 +42,24 @@ struct ContentView: View {
     }
 
     var body: some View {
-        Group {
+        NavigationSplitView {
+            sidebar
+                .navigationTitle("")
+                .navigationSplitViewColumnWidth(min: 300, ideal: 300, max: 300)
+        } content: {
             if navItem == .taxCalc {
-                HStack(spacing: 0) {
-                    sidebar
-                        .frame(minWidth: 280, idealWidth: 280, maxWidth: 280)
-                    TaxCalculatorView()
-                }
+                TaxCalculatorView()
             } else {
-                NavigationSplitView {
-                    sidebar
-                        .navigationTitle("")
-                        .navigationSplitViewColumnWidth(min: 280, ideal: 280, max: 280)
-                } content: {
-                    companyList
-                        .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 420)
-                } detail: {
-                    detail
-                }
+                companyList
+                    .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 420)
+            }
+        } detail: {
+            if navItem == .taxCalc {
+                // 计算器页无需第三栏：压成零宽占位，避免空列占宽。
+                Color.clear
+                    .navigationSplitViewColumnWidth(min: 0, ideal: 0, max: 0)
+            } else {
+                detail
             }
         }
         .sheet(isPresented: $showAdd) {
@@ -78,6 +80,8 @@ struct ContentView: View {
                     .padding(.bottom, 28)
             }
         }
+        .onAppear { NSApp.windows.forEach { $0.title = "" } }
+        .onChange(of: navItem) { _, _ in NSApp.windows.forEach { $0.title = "" } }
         .onChange(of: store.companies) { _, _ in
             if let selection, store.company(id: selection) == nil {
                 self.selection = nil
@@ -98,7 +102,7 @@ struct ContentView: View {
 
             GlassSearchField(
                 text: $query,
-                prompt: "搜索名称 / 联系人 / 税号 / 账号"
+                prompt: "搜索名称 / 联系人 / 税号"
             )
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
@@ -125,21 +129,23 @@ struct ContentView: View {
 
     private func navRow(_ item: NavItem) -> some View {
         let selected = navItem == item
+        let active = controlActiveState == .key
+        let iconColor: Color = selected ? (active ? .white : .accentColor) : .accentColor
         return Button {
             navItem = item
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 Image(systemName: item.symbol)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 15))
                     .frame(width: 22)
-                    .foregroundStyle(selected ? Color.accentColor : .primary)
+                    .foregroundStyle(iconColor)
                 Text(item.title)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(selected ? Color.accentColor : .primary)
-                Spacer(minLength: 0)
+                    .foregroundStyle(selected && active ? .white : .primary)
+                Spacer(minLength: 6)
                 if item == .companies {
                     Text("\(store.companies.count)")
-                        .font(.system(size: 12))
+                        .font(.system(size: 12.5))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 7)
@@ -147,12 +153,15 @@ struct ContentView: View {
                         .background(Capsule().fill(Color.secondary.opacity(0.16)))
                 }
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, 7)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(selected ? Color.accentColor.opacity(0.12) : .clear,
-                    in: RoundedRectangle(cornerRadius: 8))
+        .background(
+            selected
+                ? (colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
+                : .clear,
+            in: RoundedRectangle(cornerRadius: 10))
     }
 
     // MARK: - 第二栏：公司列表

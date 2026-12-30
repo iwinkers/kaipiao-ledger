@@ -8,8 +8,8 @@ options:
 settings:
   base:
     PRODUCT_NAME: KaipiaoLedger
-    MARKETING_VERSION: "1.5.6"
-    CURRENT_PROJECT_VERSION: "19"
+    MARKETING_VERSION: "1.5.7"
+    CURRENT_PROJECT_VERSION: "20"
     SWIFT_VERSION: "5.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
     DEVELOPMENT_TEAM: QPYM3F5A3Y
@@ -31,8 +31,8 @@ targets:
       properties:
         CFBundleDisplayName: 少年先生的会计助手
         CFBundleName: 少年先生的会计助手
-        CFBundleShortVersionString: "1.5.6"
-        CFBundleVersion: "19"
+        CFBundleShortVersionString: "1.5.7"
+        CFBundleVersion: "20"
         CFBundleIconName: AppIcon
         # 应用搭（UpdateRadar）据此零改动识别 GitHub 更新源；
         # 仅当仓库可匿名访问（公开）时，应用搭才能查询 Release。

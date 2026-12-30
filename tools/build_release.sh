@@ -21,7 +21,7 @@ xcodebuild \
   -scheme KaipiaoLedger \
   -configuration Release \
   -derivedDataPath build/release \
-  CODE_SIGNING_ALLOWED=NO build 2>&1 \
+  CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS=-disable-sandbox build 2>&1 \
   | grep -E "BUILD SUCCEEDED|BUILD FAILED|error:" || true
 
 if [ ! -d "$BUILD_APP" ]; then
