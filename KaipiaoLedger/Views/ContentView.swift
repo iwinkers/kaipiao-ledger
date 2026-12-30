@@ -206,35 +206,11 @@ struct CompanyRow: View {
     let company: Company
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(company.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                if !company.aliases.isEmpty {
-                    Text(company.aliases.joined(separator: "/"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-        .padding(.vertical, 3)
-    }
-
-    private var subtitle: String {
-        if let contact = company.contacts.first {
-            return [contact.name, contact.phone].filter { !$0.isEmpty }.joined(separator: "  ")
-        }
-        if !company.taxNumber.isEmpty {
-            return "税号 \(company.taxNumber)"
-        }
-        return "暂无联系人信息"
+        // 列表只显示公司名称；联系人、电话、税号等在详情页查看，且仍可被搜索命中。
+        Text(company.name)
+            .font(.headline)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 5)
     }
 }
