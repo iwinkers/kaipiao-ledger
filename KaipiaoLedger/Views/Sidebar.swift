@@ -1,6 +1,17 @@
 import SwiftUI
 import AppKit
 
+/// 统一的版本号展示文本「x.y.z (build)」。
+enum AppVersion {
+    static var display: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = info?["CFBundleVersion"] as? String
+        if let build, !build.isEmpty { return "\(short) (\(build))" }
+        return short
+    }
+}
+
 // MARK: - 侧边栏毛玻璃材质（不随实色板衰减）
 
 struct SidebarMaterial: NSViewRepresentable {
@@ -47,15 +58,7 @@ struct BrandHeader: View {
     @EnvironmentObject private var updater: AppUpdater
     @State private var hoveringVersion = false
 
-    private var versionText: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
-        let build = info?["CFBundleVersion"] as? String
-        if let build, !build.isEmpty {
-            return "\(short) (\(build))"
-        }
-        return short
-    }
+    private var versionText: String { AppVersion.display }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -78,19 +81,29 @@ struct BrandHeader: View {
                         Text(versionText)
                             .font(.system(size: 12))
                             .lineLimit(1)
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 8.5, weight: .semibold))
-                            // 常驻占位、hover 才显现，避免显隐引起布局跳动。
-                            .opacity(hoveringVersion ? 1 : 0)
+                        if updater.hasUpdate {
+                            // 发现新版本：常驻绿色下载徽标。
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.green)
+                        } else {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                // 常驻占位、hover 才显现，避免显隐引起布局跳动。
+                                .opacity(hoveringVersion ? 1 : 0)
+                        }
                     }
-                    .foregroundStyle(hoveringVersion ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(updater.hasUpdate
+                                     ? Color.accentColor
+                                     : (hoveringVersion ? Color.accentColor : Color.secondary))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .focusable(false)
-                .help("点击检查更新")
+                .help(updater.hasUpdate ? "发现新版本，点击更新" : "点击检查更新")
                 .onHover { hoveringVersion = $0 }
                 .animation(.easeInOut(duration: 0.15), value: hoveringVersion)
+                .animation(.easeInOut(duration: 0.2), value: updater.hasUpdate)
             }
             Spacer(minLength: 0)
         }
@@ -139,8 +152,10 @@ struct GlassSearchField: View {
 
 struct AppSettingsView: View {
     @EnvironmentObject private var store: DataStore
+    @EnvironmentObject private var updater: AppUpdater
     @Environment(\.dismiss) private var dismiss
     @AppStorage("sidebarOpacity") private var sidebarOpacity = 0.0
+    @AppStorage(AppUpdater.autoCheckKey) private var autoCheckUpdates = true
 
     @State private var password = ""
     @State private var confirmPassword = ""
@@ -180,11 +195,12 @@ struct AppSettingsView: View {
 
             Form {
                 appearanceSection
+                updateSection
                 cloudSection
             }
             .formStyle(.grouped)
         }
-        .frame(width: 480, height: 560)
+        .frame(width: 480, height: 620)
         .onAppear { cloud.refreshRemotePresence() }
         .alert("关闭 iCloud 同步？", isPresented: $showDisableConfirm) {
             Button("关闭同步", role: .destructive) { store.disableCloud() }
@@ -213,6 +229,67 @@ struct AppSettingsView: View {
                     .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
+        }
+    }
+
+    // MARK: 软件更新
+
+    private var updateSection: some View {
+        Section("软件更新") {
+            Toggle("自动检查更新", isOn: $autoCheckUpdates)
+
+            HStack(spacing: 8) {
+                Text("当前版本 \(AppVersion.display)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                if updater.hasUpdate, let newVersion = updater.release?.version {
+                    Text("发现 \(newVersion)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.green)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                Button(updater.hasUpdate ? "立即更新" : "检查更新") {
+                    checkFromSettings()
+                }
+                .disabled(updater.checking)
+            }
+
+            if let text = lastCheckText {
+                Text(text)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Text("开启后在启动时静默查询新版本，不会自动下载或退出；发现新版本后会在侧边栏版本号上提示，由你确认安装。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var lastCheckText: String? {
+        guard let date = updater.lastCheckDate else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "MM月dd日 HH:mm"
+        return "上次检查 \(f.string(from: date))"
+    }
+
+    /// 设置与更新是两个独立 sheet：先关闭设置，再弹出更新面板。
+    private func checkFromSettings() {
+        let cachedUpdate = updater.hasUpdate
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            if cachedUpdate {
+                updater.presented = true
+            } else {
+                updater.checkForUpdates()
+            }
         }
     }
 

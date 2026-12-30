@@ -43,6 +43,7 @@ struct ContentView: View {
         .sheet(isPresented: $store.showSettings) {
             AppSettingsView()
                 .environmentObject(store)
+                .environmentObject(updater)
         }
         .sheet(isPresented: $updater.presented) {
             UpdateView()
@@ -58,6 +59,11 @@ struct ContentView: View {
             if let selection, store.company(id: selection) == nil {
                 self.selection = nil
             }
+        }
+        .task {
+            // 进入主界面后稍作延迟再静默检查，避免与解锁/数据加载争抢。
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            updater.silentCheckIfEnabled()
         }
     }
 

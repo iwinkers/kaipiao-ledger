@@ -62,6 +62,14 @@ final class AppUpdater: ObservableObject {
     /// nil 表示无法确定总大小，用不确定进度条。
     @Published var progress: Double?
     @Published var installError: String?
+    /// 最近一次成功获取发布信息的时间（手动/静默均记录）。
+    @Published var lastCheckDate: Date?
+
+    /// UserDefaults 键：自动检查开关、上次成功检查时间。
+    static let autoCheckKey = "autoCheckUpdates"
+    static let lastCheckKey = "lastUpdateCheck"
+    /// 静默检查最小间隔，避免频繁请求 GitHub。
+    private let silentCheckInterval: TimeInterval = 3600
 
     private let repo: String
 
@@ -72,20 +80,38 @@ final class AppUpdater: ObservableObject {
         } else {
             repo = "iwinkers/kaipiao-ledger"
         }
+        _lastCheckDate = Published(initialValue:
+            UserDefaults.standard.object(forKey: Self.lastCheckKey) as? Date)
+        // 默认开启自动检查。
+        if UserDefaults.standard.object(forKey: Self.autoCheckKey) == nil {
+            UserDefaults.standard.set(true, forKey: Self.autoCheckKey)
+        }
     }
 
     var currentVersion: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0"
     }
 
+    /// 已发现可更新版本（用于版本号徽标与设置页提示）。
+    var hasUpdate: Bool { release != nil }
+
     // MARK: 检查
 
+    /// 用户手动点版本号/设置按钮：弹出更新面板并显示完整过程与结果。
     func checkForUpdates() {
         presented = true
         release = nil
         installError = nil
         infoMessage = nil
-        Task { await runCheck() }
+        Task { await runCheck(silent: false) }
+    }
+
+    /// 启动后静默检查：默认开启、不弹面板、失败不打扰，间隔内不重复请求。
+    func silentCheckIfEnabled() {
+        guard UserDefaults.standard.bool(forKey: Self.autoCheckKey) else { return }
+        guard !checking, !busy, !presented else { return }
+        if let last = lastCheckDate, Date().timeIntervalSince(last) < silentCheckInterval { return }
+        Task { await runCheck(silent: true) }
     }
 
     func cancelCheck() {
@@ -93,28 +119,41 @@ final class AppUpdater: ObservableObject {
         checking = false
     }
 
-    private func runCheck() async {
+    private func runCheck(silent: Bool) async {
         checking = true
         defer { checking = false }
         do {
             let info = try await fetchLatest()
+            markCheckSucceeded()
             if kplCompare(local: currentVersion, remote: info.version) == .newer {
                 release = info
-                infoMessage = nil
+                if !silent { infoMessage = nil }
             } else {
                 release = nil
-                infoIsError = false
-                infoMessage = "已是最新版本（\(currentVersion)）。"
+                if !silent {
+                    infoIsError = false
+                    infoMessage = "已是最新版本（\(currentVersion)）。"
+                }
             }
         } catch let error as UpdateError {
             release = nil
-            infoIsError = true
-            infoMessage = error.errorDescription
+            if !silent {
+                infoIsError = true
+                infoMessage = error.errorDescription
+            }
         } catch {
             release = nil
-            infoIsError = true
-            infoMessage = "检查更新失败：\(error.localizedDescription)"
+            if !silent {
+                infoIsError = true
+                infoMessage = "检查更新失败：\(error.localizedDescription)"
+            }
         }
+    }
+
+    private func markCheckSucceeded() {
+        let now = Date()
+        lastCheckDate = now
+        UserDefaults.standard.set(now, forKey: Self.lastCheckKey)
     }
 
     private enum UpdateError: LocalizedError {
