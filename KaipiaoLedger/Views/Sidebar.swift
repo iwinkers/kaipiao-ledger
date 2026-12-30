@@ -374,7 +374,7 @@ struct AppSettingsView: View {
                     .foregroundStyle(.orange)
             }
 
-            Text("同步内容经同步密码端到端加密后存入你 iCloud Drive 的「少年先生的会计助手」文件夹，密码不会上传。忘记密码将无法解密云端数据。删除操作仅在本机生效，不会删除其他 Mac 上的记录。")
+            Text("同步内容经同步密码端到端加密后存入你 iCloud 云盘的「少年先生的会计助手」文件夹，密码不会上传。忘记密码将无法解密云端数据。删除操作仅在本机生效，不会删除其他 Mac 上的记录。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.top, 2)
@@ -387,7 +387,7 @@ struct AppSettingsView: View {
         HStack(spacing: 8) {
             Image(systemName: cloud.isAvailable ? "checkmark.icloud.fill" : "xmark.icloud.fill")
                 .foregroundStyle(cloud.isAvailable ? .green : .orange)
-            Text(cloud.isAvailable ? "iCloud Drive 可用" : "未检测到 iCloud Drive")
+            Text(cloud.isAvailable ? "iCloud 云盘可用" : "未检测到 iCloud 云盘")
                 .font(.subheadline)
                 .lineLimit(1)
 

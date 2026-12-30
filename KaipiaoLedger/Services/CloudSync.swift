@@ -16,7 +16,7 @@ enum CloudSyncError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unavailable:
-            return "iCloud Drive 不可用：请在系统设置中登录 Apple ID 并开启 iCloud Drive。"
+            return "iCloud 云盘不可用：请在系统设置中登录 Apple ID 并开启 iCloud 云盘。"
         case .remoteMissing:
             return "iCloud 中还没有同步数据。"
         case .noPassword:
