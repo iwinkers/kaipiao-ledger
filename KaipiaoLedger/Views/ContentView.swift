@@ -13,6 +13,7 @@ enum NavItem: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @EnvironmentObject private var store: DataStore
     @EnvironmentObject private var auth: AuthManager
+    @EnvironmentObject private var updater: AppUpdater
     @AppStorage("sidebarOpacity") private var sidebarOpacity = 0.0
 
     @State private var query = ""
@@ -42,6 +43,10 @@ struct ContentView: View {
         .sheet(isPresented: $store.showSettings) {
             AppSettingsView()
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $updater.presented) {
+            UpdateView()
+                .environmentObject(updater)
         }
         .overlay(alignment: .bottom) {
             if let toast = store.toast {

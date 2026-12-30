@@ -4,12 +4,14 @@ import SwiftUI
 struct LedgerApp: App {
     @StateObject private var store = DataStore()
     @StateObject private var auth = AuthManager()
+    @StateObject private var updater = AppUpdater()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(store)
                 .environmentObject(auth)
+                .environmentObject(updater)
                 .frame(minWidth: 980, minHeight: 640)
         }
         .defaultSize(width: 1180, height: 760)

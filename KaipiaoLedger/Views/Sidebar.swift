@@ -44,6 +44,8 @@ struct BrandIcon: View {
 
 struct BrandHeader: View {
     let onTapIcon: () -> Void
+    @EnvironmentObject private var updater: AppUpdater
+    @State private var hoveringVersion = false
 
     private var versionText: String {
         let info = Bundle.main.infoDictionary
@@ -69,10 +71,26 @@ struct BrandHeader: View {
                     .font(.system(size: 17.5, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(versionText)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                Button {
+                    updater.checkForUpdates()
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(versionText)
+                            .font(.system(size: 12))
+                            .lineLimit(1)
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            // 常驻占位、hover 才显现，避免显隐引起布局跳动。
+                            .opacity(hoveringVersion ? 1 : 0)
+                    }
+                    .foregroundStyle(hoveringVersion ? Color.accentColor : Color.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .help("点击检查更新")
+                .onHover { hoveringVersion = $0 }
+                .animation(.easeInOut(duration: 0.15), value: hoveringVersion)
             }
             Spacer(minLength: 0)
         }
