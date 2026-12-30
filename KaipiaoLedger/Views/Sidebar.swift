@@ -156,7 +156,9 @@ struct AppSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("sidebarOpacity") private var sidebarOpacity = 0.0
     @AppStorage(AppUpdater.autoCheckKey) private var autoCheckUpdates = true
+    @AppStorage(UnlockGrace.hoursKey) private var graceHours = 0
 
+    @State private var grantDate: Date?
     @State private var password = ""
     @State private var confirmPassword = ""
     @State private var busy = false
@@ -195,13 +197,17 @@ struct AppSettingsView: View {
 
             Form {
                 appearanceSection
+                securitySection
                 updateSection
                 cloudSection
             }
             .formStyle(.grouped)
         }
-        .frame(width: 480, height: 620)
-        .onAppear { cloud.refreshRemotePresence() }
+        .frame(width: 480, height: 700)
+        .onAppear {
+            cloud.refreshRemotePresence()
+            refreshGrantDate()
+        }
         .alert("关闭 iCloud 同步？", isPresented: $showDisableConfirm) {
             Button("关闭同步", role: .destructive) { store.disableCloud() }
             Button("取消", role: .cancel) {}
@@ -230,6 +236,63 @@ struct AppSettingsView: View {
             }
             .padding(.vertical, 4)
         }
+    }
+
+    // MARK: 安全
+
+    private var securitySection: some View {
+        Section("安全") {
+            Picker("打开 App 时", selection: $graceHours) {
+                Text("每次都验证").tag(0)
+                Text("8 小时内免密").tag(8)
+                Text("24 小时内免密").tag(24)
+            }
+
+            if let status = graceStatusText {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Text("从最近一次通过触控 ID 或开机密码验证起算，宽限期内重新打开 App 可直接进入；免密进入不会延长时限。手动点击锁定后仍需立即验证。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .onChange(of: graceHours) { _, newValue in
+            if newValue == 0 {
+                // 收紧为每次验证：立即清除本机免密起点。
+                KeychainStore.delete(account: KeychainStore.Account.unlockGrant)
+                grantDate = nil
+            } else {
+                refreshGrantDate()
+            }
+        }
+    }
+
+    private func refreshGrantDate() {
+        guard graceHours > 0,
+              let raw = KeychainStore.readString(account: KeychainStore.Account.unlockGrant),
+              let timestamp = Double(raw) else {
+            grantDate = nil
+            return
+        }
+        grantDate = Date(timeIntervalSince1970: timestamp)
+    }
+
+    private var graceStatusText: String? {
+        guard graceHours > 0 else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "MM月dd日 HH:mm"
+
+        guard let grantDate else {
+            return "下次成功验证后开始计算 \(graceHours) 小时免密期。"
+        }
+        let expire = grantDate.addingTimeInterval(TimeInterval(graceHours) * 3600)
+        if expire > Date() {
+            return "上次验证 \(formatter.string(from: grantDate))，免密至 \(formatter.string(from: expire))。"
+        }
+        return "免密期已过，下次打开需验证。"
     }
 
     // MARK: 软件更新

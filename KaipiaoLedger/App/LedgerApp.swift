@@ -49,14 +49,17 @@ struct RootView: View {
                 Task { await store.syncNow() }
             }
         }
-        #if DEBUG
         .onAppear {
+            #if DEBUG
             // 仅 Debug：带 -uiTestUnlock 启动时跳过系统验证，便于自动化检查界面。
             if ProcessInfo.processInfo.arguments.contains("-uiTestUnlock") {
                 auth.authenticated = true
+                return
             }
+            #endif
+            // 处于 8/24 小时免密宽限期时直接放行；否则停留在锁屏等待验证。
+            auth.tryGraceUnlock()
         }
-        #endif
     }
 }
 

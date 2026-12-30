@@ -9,6 +9,8 @@ enum KeychainStore {
         static let masterKey = "master-key-v1"
         /// iCloud 同步密码（仅本机保存，用于自动同步；不随 iCloud 钥匙串跨机）。
         static let syncPassword = "sync-password-v1"
+        /// 免密宽限：最近一次通过系统验证的时间戳（仅本机，不跨机同步）。
+        static let unlockGrant = "unlock-grant-v1"
     }
 
     // MARK: - 字符串便捷读写
