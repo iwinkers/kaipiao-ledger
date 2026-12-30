@@ -8,7 +8,7 @@
 - 侧边栏按序号列出全部公司，支持按名称、联系人、手机号、税号、账号、海关代码、备注等全局搜索。
 - 详情分区展示：联系人、税务信息（税号 / 国税密码 / 个税密码）、账号与其他（开户行、邮箱、海关代码、平台/政务密码等）。
 - 密码类字段默认掩码，可点眼睛显示；任意值一键复制。
-- 每家公司保留「原始表格记录」（Excel 九列原文，含补充行），确保不丢信息。
+- Excel 九列原始字段（含补充行）保留在加密库并参与搜索；1.0.1 起详情页不再展示「原始表格记录」折叠区。
 - 支持新增、编辑、删除公司；联系人、账号条目可动态增删。
 - 启动身份验证（Touch ID / 开机密码），可随时点左下角锁立即锁定。
 
@@ -51,6 +51,23 @@ codesign --force --sign "Apple Development: <你的证书>" \
 
 Debug 构建带 `-uiTestUnlock` 启动参数时可跳过系统验证，仅用于自动化检查；Release 不含该入口。
 
+### 发布去数据化安装包
+
+```bash
+tools/build_release.sh --install
+```
+
+脚本会 Release 编译、**从产物中删除 `seed.json`**、重签名并校验，打出
+`dist/少年先生的会计助手-<版本>.zip`；带 `--install` 时用 `rsync --delete` 镜像覆盖到 `/Applications`
+（不触碰 `~/Library/Application Support/KaipiaoLedger/vault.dat`）。对外发布的 zip 必须经此脚本产出，
+切勿直接压缩仍含 `seed.json` 的构建目录。
+
+### 应用搭自动更新
+
+`Info.plist` 声明 `GHUpdateRepo = iwinkers/kaipiao-ledger`，「应用搭」据此走 GitHub Releases 通道：
+发布 `vX.Y.Z` 形式 tag 的 Release 并上传 `.zip` / `.dmg` 附件即可被识别（附件优先级 dmg > pkg > zip）。
+应用搭使用**匿名** GitHub API，因此仓库需可公开访问；私有仓库无法被其检测更新。
+
 ## 数据与隐私
 
 - 真实公司数据来自 `Resources/seed.json`（仅首次启动导入）以及运行期加密库 `~/Library/Application Support/KaipiaoLedger/vault.dat`。`seed.json` 含税号、密码与银行账号，**不纳入 git，也不随公开发布的安装包分发**。
@@ -66,6 +83,7 @@ Debug 构建带 `-uiTestUnlock` 启动参数时可跳过系统验证，仅用于
 
 ## 版本
 
+- 1.1.2：声明应用搭更新源 `GHUpdateRepo`；新增去数据化发布脚本 `tools/build_release.sh`；缺少内置 `seed.json` 时改为空库启动而非报错。
 - 1.1.1：第一栏（品牌 / 搜索 / 公司信息）宽度固定为 280pt，不再可拖拽分隔条改宽。
 - 1.1.0：侧边栏改为与「少年先生的电台」一致的品牌头（App 图标 + 名称 + `版本号 (build)`）、玻璃搜索框与「公司信息」栏目；点击左上角图标打开设置面板，可调节侧边栏不透明度（0 纯毛玻璃～100% 实底）；新增 iCloud 端到端加密同步（按条目最后修改合并，删除仅本机生效）。
 - 1.0.3：新增浅/深双主题 App 图标，采用 Icon Composer（`AppIcon.icon`）原生外观变体，Finder / 启动台 / Dock 随系统外观自动切换；图标由 `tools/make_icons.py` 从设计稿生成。
