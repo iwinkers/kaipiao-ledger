@@ -24,9 +24,9 @@ struct CompanyDetailView: View {
                                         .frame(width: 20)
                                     Text(contact.name.isEmpty ? "未命名" : contact.name)
                                         .frame(width: 96, alignment: .leading)
-                                        .font(.body)
+                                        .font(.system(size: 15, weight: .medium))
                                     Text(contact.phone)
-                                        .font(.body.monospacedDigit())
+                                        .font(.system(size: 15).monospacedDigit())
                                         .textSelection(.enabled)
                                     Spacer()
                                     CopyIconButton(value: contact.phone,
@@ -82,7 +82,9 @@ struct CompanyDetailView: View {
                 }
 
                 }
-                .padding(28)
+                .padding(.top, 10)
+                .padding(.horizontal, 28)
+                .padding(.bottom, 28)
                 .frame(maxWidth: 900, alignment: .leading)
                 Spacer(minLength: 0)
             }
@@ -160,7 +162,7 @@ struct CompanyDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label(title, systemImage: symbol)
-                .font(.headline)
+                .font(.system(size: 16, weight: .semibold))
         }
     }
 
@@ -183,7 +185,7 @@ struct InfoRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(label)
-                    .font(.caption)
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                 SecretValueText(value: value, secret: secret)
             }
@@ -205,14 +207,14 @@ struct SecretValueText: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(display)
-                .font(.body)
+                .font(.system(size: 15))
                 .textSelection(.enabled)
             if secret {
                 Button {
                     revealed.toggle()
                 } label: {
                     Image(systemName: revealed ? "eye.slash" : "eye")
-                        .font(.caption)
+                        .font(.system(size: 12))
                 }
                 .buttonStyle(.borderless)
                 .help(revealed ? "隐藏" : "显示")

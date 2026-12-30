@@ -72,7 +72,7 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            BrandHeader { store.showSettings = true }
+            BrandHeader(onTapIcon: { store.showSettings = true }, onLock: { lock() })
 
             GlassSearchField(
                 text: $query,
@@ -89,8 +89,6 @@ struct ContentView: View {
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
-
-            bottomBar
         }
         .background {
             ZStack {
@@ -124,43 +122,37 @@ struct ContentView: View {
         .contentShape(Rectangle())
     }
 
-    private var bottomBar: some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack(spacing: 14) {
-                Button {
-                    showAdd = true
-                } label: {
-                    Label("新增公司", systemImage: "plus")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.borderless)
-                .help("新增一家公司")
-
-                Button {
-                    lock()
-                } label: {
-                    Image(systemName: "lock")
-                }
-                .buttonStyle(.borderless)
-                .help("立即锁定")
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-        }
-    }
-
     // MARK: - 第二栏：公司列表
 
     private var companyList: some View {
-        List(selection: $selection) {
-            ForEach(results) { company in
-                CompanyRow(company: company)
-                    .tag(company.id)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Text("公司信息")
+                    .font(.system(size: 30, weight: .bold))
+                Spacer(minLength: 0)
+                Button {
+                    showAdd = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 16, weight: .medium))
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.borderless)
+                .help("新增一家公司")
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 12)
+
+            List(selection: $selection) {
+                ForEach(results) { company in
+                    CompanyRow(company: company)
+                        .tag(company.id)
+                }
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: true))
         }
-        .listStyle(.inset(alternatesRowBackgrounds: true))
-        .navigationTitle("公司信息")
+        .navigationTitle("")
         .overlay {
             if results.isEmpty {
                 if !query.isEmpty {
@@ -169,7 +161,7 @@ struct ContentView: View {
                     ContentUnavailableView(
                         "暂无公司",
                         systemImage: "building.2",
-                        description: Text("点击左下角“新增公司”添加第一条记录。")
+                        description: Text("点击「公司信息」标题旁的 + 添加第一条记录。")
                     )
                 }
             }
@@ -189,7 +181,7 @@ struct ContentView: View {
             ContentUnavailableView(
                 "选择一家公司",
                 systemImage: "building.2",
-                description: Text("共 \(store.companies.count) 家公司，可在上方搜索，或点击左下角“新增公司”。")
+                description: Text("共 \(store.companies.count) 家公司，可在上方搜索，或点击标题旁的 + 新增公司。")
             )
         }
     }

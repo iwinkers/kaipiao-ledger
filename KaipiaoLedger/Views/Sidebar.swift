@@ -55,6 +55,7 @@ struct BrandIcon: View {
 
 struct BrandHeader: View {
     let onTapIcon: () -> Void
+    let onLock: () -> Void
     @EnvironmentObject private var updater: AppUpdater
     @State private var hoveringVersion = false
 
@@ -106,6 +107,16 @@ struct BrandHeader: View {
                 .animation(.easeInOut(duration: 0.2), value: updater.hasUpdate)
             }
             Spacer(minLength: 0)
+
+            Button(action: onLock) {
+                Image(systemName: "lock")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help("立即锁定")
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
