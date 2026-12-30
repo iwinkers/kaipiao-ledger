@@ -1,13 +1,26 @@
 import SwiftUI
 import AppKit
 
-/// 侧边栏栏目（当前仅“公司信息”，结构上为后续栏目预留）。
+/// 侧边栏栏目（公司台账 / 计提税费计算器）。
 enum NavItem: String, CaseIterable, Identifiable {
     case companies
+    case taxCalc
+
     var id: String { rawValue }
 
-    var title: String { "公司信息" }
-    var symbol: String { "building.2" }
+    var title: String {
+        switch self {
+        case .companies: return "公司信息"
+        case .taxCalc: return "税费计算器"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .companies: return "building.2"
+        case .taxCalc: return "sum"
+        }
+    }
 }
 
 struct ContentView: View {
@@ -27,16 +40,25 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
-            sidebar
-                .navigationTitle("")
-                // 品牌/搜索/导航栏宽度固定：min=ideal=max，分隔条无法拖动改宽。
-                .navigationSplitViewColumnWidth(min: 280, ideal: 280, max: 280)
-        } content: {
-            companyList
-                .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 420)
-        } detail: {
-            detail
+        Group {
+            if navItem == .taxCalc {
+                HStack(spacing: 0) {
+                    sidebar
+                        .frame(minWidth: 280, idealWidth: 280, maxWidth: 280)
+                    TaxCalculatorView()
+                }
+            } else {
+                NavigationSplitView {
+                    sidebar
+                        .navigationTitle("")
+                        .navigationSplitViewColumnWidth(min: 280, ideal: 280, max: 280)
+                } content: {
+                    companyList
+                        .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 420)
+                } detail: {
+                    detail
+                }
+            }
         }
         .sheet(isPresented: $showAdd) {
             EditCompanyView(company: Company())
@@ -81,14 +103,12 @@ struct ContentView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
 
-            List(selection: $navItem) {
+            VStack(spacing: 2) {
                 ForEach(NavItem.allCases) { item in
                     navRow(item)
-                        .tag(Optional(item))
                 }
             }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
+            .padding(.horizontal, 8)
         }
         .background {
             ZStack {
@@ -103,23 +123,35 @@ struct ContentView: View {
     }
 
     private func navRow(_ item: NavItem) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: item.symbol)
-                .font(.system(size: 15, weight: .medium))
-                .frame(width: 22)
-            Text(item.title)
-                .font(.system(size: 15, weight: .semibold))
-            Spacer(minLength: 0)
-            Text("\(store.companies.count)")
-                .font(.system(size: 12))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 1)
-                .background(Capsule().fill(Color.secondary.opacity(0.16)))
+        let selected = navItem == item
+        return Button {
+            navItem = item
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 15, weight: .medium))
+                    .frame(width: 22)
+                    .foregroundStyle(selected ? Color.accentColor : .primary)
+                Text(item.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(selected ? Color.accentColor : .primary)
+                Spacer(minLength: 0)
+                if item == .companies {
+                    Text("\(store.companies.count)")
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(Color.secondary.opacity(0.16)))
+                }
+            }
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+        .background(selected ? Color.accentColor.opacity(0.12) : .clear,
+                    in: RoundedRectangle(cornerRadius: 8))
     }
 
     // MARK: - 第二栏：公司列表
