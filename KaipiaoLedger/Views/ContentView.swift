@@ -1,10 +1,11 @@
 import SwiftUI
 import AppKit
 
-/// 侧边栏栏目（公司台账 / 计提税费计算器）。
+/// 侧边栏栏目（公司台账 / 收入与成本 / 交易信息配对 / 计提税费计算器）。
 enum NavItem: String, CaseIterable, Identifiable {
     case companies
-    case transaction
+    case revenueCost
+    case fabric
     case taxCalc
 
     var id: String { rawValue }
@@ -12,7 +13,8 @@ enum NavItem: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .companies: return "公司信息"
-        case .transaction: return "交易信息"
+        case .revenueCost: return "收入与成本"
+        case .fabric: return "交易信息"
         case .taxCalc: return "税费计算器"
         }
     }
@@ -20,7 +22,8 @@ enum NavItem: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .companies: return "building.2"
-        case .transaction: return "tray.full"
+        case .revenueCost: return "briefcase"
+        case .fabric: return "arrow.left.arrow.right"
         case .taxCalc: return "sum"
         }
     }
@@ -52,14 +55,16 @@ struct ContentView: View {
         } content: {
             if navItem == .taxCalc {
                 TaxCalculatorView()
-            } else if navItem == .transaction {
-                TransactionInfoView()
+            } else if navItem == .revenueCost {
+                RevenueCostView()
+            } else if navItem == .fabric {
+                FabricPairingView()
             } else {
                 companyList
                     .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 420)
             }
         } detail: {
-            if navItem == .taxCalc || navItem == .transaction {
+            if navItem == .taxCalc || navItem == .revenueCost || navItem == .fabric {
                 // 工具页无需第三栏：压成零宽占位，避免空列占宽。
                 Color.clear
                     .navigationSplitViewColumnWidth(min: 0, ideal: 0, max: 0)

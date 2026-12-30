@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 交易信息归集结果：口径与《少年先生 (1).xlsx》工作表一致。
+/// 收入与成本归集结果：口径与《少年先生 (1).xlsx》工作表一致。
 struct TransactionResult {
     /// 加工收入总计。
     var processTotal: Double
@@ -57,8 +57,8 @@ private struct MoneyRow: Identifiable {
     var text: String
 }
 
-/// 交易信息页面：加工/销售收入归集与成本分摊。
-struct TransactionInfoView: View {
+/// 收入与成本页面：加工/销售收入归集与成本分摊。
+struct RevenueCostView: View {
     @AppStorage("transProductionCost") private var productionCostText = ""
     @AppStorage("transProcessRows") private var processRowsJSON = ""
     @AppStorage("transSalesRows") private var salesRowsJSON = ""
@@ -77,7 +77,7 @@ struct TransactionInfoView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("交易信息")
+                Text("收入与成本")
                     .font(.system(size: 30, weight: .bold))
 
                 revenueCard
