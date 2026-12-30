@@ -22,7 +22,8 @@ struct ContentView: View {
     @State private var showAdd = false
 
     private var results: [Company] {
-        store.search(query)
+        // 列表按复制使用频率排序（无使用记录时回退原始序号）。
+        store.frequencyOrdered(store.search(query))
     }
 
     var body: some View {
@@ -216,10 +217,7 @@ struct CompanyRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Spacer()
-                Text("\(company.order)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.tertiary)
+                Spacer(minLength: 0)
             }
 
             Text(subtitle)

@@ -9,6 +9,8 @@ final class DataStore: ObservableObject {
     @Published var loadError: String?
     @Published var toast: String?
     @Published var showSettings = false
+    /// 复制使用频率（按设备分桶），随加密库与 iCloud 同步。
+    @Published var usage: UsageTable = [:]
 
     let cloud = CloudSync()
 
@@ -22,6 +24,17 @@ final class DataStore: ObservableObject {
     /// 本机删除时间墓碑：仅防止旧云端快照把刚删条目合并回来，不向其他设备传播删除。
     private var localDeletions: [UUID: Date] = [:]
     private let deletionsKey = "localDeletions.v1"
+    /// 本机在使用统计表中的稳定设备标识。
+    private let deviceIDKey = "usageDeviceID.v1"
+
+    private var deviceID: String {
+        if let saved = UserDefaults.standard.string(forKey: deviceIDKey), !saved.isEmpty {
+            return saved
+        }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: deviceIDKey)
+        return id
+    }
 
     init() {
         self.key = Vault.loadOrCreateKey()
@@ -46,6 +59,7 @@ final class DataStore: ObservableObject {
                 let plaintext = try Vault.decrypt(blob, using: key)
                 let payload = try decoder.decode(LedgerPayload.self, from: plaintext)
                 self.companies = normalized(payload.companies)
+                self.usage = payload.usage ?? [:]
             } else {
                 // 首次启动：载入打包在 App 内的 seed.json，随即加密落盘。
                 let seed = try loadBundledSeed()
@@ -97,7 +111,8 @@ final class DataStore: ObservableObject {
                 schemaVersion: 1,
                 source: "local",
                 companyCount: companies.count,
-                companies: companies
+                companies: companies,
+                usage: usage
             )
             let data = try encoder.encode(payload)
             let blob = try Vault.encrypt(data, using: key)
@@ -170,13 +185,89 @@ final class DataStore: ObservableObject {
         }
     }
 
+    // MARK: - 使用频率
+
+    /// 一次有效复制记为一次使用；只写本机设备桶，不改动公司条目的修订时间，
+    /// 因此高频查看/复制不会在 iCloud 整条目合并中覆盖其他字段的编辑。
+    func recordCopy(_ companyID: UUID) {
+        let key = companyID.uuidString
+        var devices = usage[key] ?? [:]
+        var mine = devices[deviceID] ?? DeviceUsage(count: 0, lastUsedAt: nil)
+        mine.count += 1
+        mine.lastUsedAt = Date()
+        devices[deviceID] = mine
+        usage[key] = devices
+
+        persist()
+        scheduleCloudPush()
+    }
+
+    /// 所有设备累计的复制次数。
+    func totalUseCount(_ companyID: UUID) -> Int {
+        usage[companyID.uuidString]?.values.reduce(0) { $0 + $1.count } ?? 0
+    }
+
+    /// 最近一次复制时间（取各设备最大值）。
+    func lastUsedAt(_ companyID: UUID) -> Date? {
+        usage[companyID.uuidString]?.values.compactMap(\.lastUsedAt).max()
+    }
+
+    /// 列表展示排序：使用次数降序 → 最近使用降序 → 原始序号 → 名称。
+    /// 无使用记录时退化为原始序号顺序，避免初次启用时列表乱跳。
+    func frequencyOrdered(_ input: [Company]) -> [Company] {
+        input.sorted { a, b in
+            let ca = totalUseCount(a.id)
+            let cb = totalUseCount(b.id)
+            if ca != cb { return ca > cb }
+
+            let la = lastUsedAt(a.id) ?? .distantPast
+            let lb = lastUsedAt(b.id) ?? .distantPast
+            if la != lb { return la > lb }
+
+            if a.order != b.order { return a.order < b.order }
+            return a.name < b.name
+        }
+    }
+
+    /// 合并两台设备的使用统计：按「公司 → 设备」分桶，同一设备计数取单调最大值、
+    /// 时间取最新；不同设备各自保留后在读取时求和，避免整表 LWW 丢次数或重复累加。
+    func mergeUsage(local: UsageTable, remote: UsageTable) -> UsageTable {
+        var result = local
+        for (companyKey, remoteDevices) in remote {
+            var devices = result[companyKey] ?? [:]
+            for (deviceKey, remoteUsage) in remoteDevices {
+                if let current = devices[deviceKey] {
+                    devices[deviceKey] = DeviceUsage(
+                        count: max(current.count, remoteUsage.count),
+                        lastUsedAt: maxDate(current.lastUsedAt, remoteUsage.lastUsedAt)
+                    )
+                } else {
+                    devices[deviceKey] = remoteUsage
+                }
+            }
+            result[companyKey] = devices
+        }
+        return result
+    }
+
+    private func maxDate(_ a: Date?, _ b: Date?) -> Date? {
+        switch (a, b) {
+        case (let x?, let y?): return max(x, y)
+        case (let x?, nil): return x
+        case (nil, let y?): return y
+        default: return nil
+        }
+    }
+
     // MARK: - 复制提示
 
-    func copy(_ text: String, hint: String = "已复制") {
+    func copy(_ text: String, hint: String = "已复制", companyID: UUID? = nil) {
         guard !text.isEmpty else { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+
+        if let companyID { recordCopy(companyID) }
 
         toastTask?.cancel()
         withAnimation(.easeOut(duration: 0.15)) {
@@ -254,6 +345,12 @@ final class DataStore: ObservableObject {
                     companies = merged
                     didMerge = true
                 }
+
+                let mergedUsage = mergeUsage(local: usage, remote: remotePayload.usage ?? [:])
+                if mergedUsage != usage {
+                    usage = mergedUsage
+                    didMerge = true
+                }
             }
 
             if didMerge { persist() }
@@ -272,7 +369,8 @@ final class DataStore: ObservableObject {
             schemaVersion: 1,
             source: "icloud",
             companyCount: companies.count,
-            companies: companies
+            companies: companies,
+            usage: usage
         )
         let data = try encoder.encode(payload)
         try cloud.pushPlaintext(data, password: password)

@@ -29,7 +29,9 @@ struct CompanyDetailView: View {
                                         .font(.body.monospacedDigit())
                                         .textSelection(.enabled)
                                     Spacer()
-                                    CopyIconButton(value: contact.phone, hint: "手机号已复制")
+                                    CopyIconButton(value: contact.phone,
+                                                   hint: "手机号已复制",
+                                                   companyID: company.id)
                                 }
                             }
                         }
@@ -42,19 +44,22 @@ struct CompanyDetailView: View {
                             if !company.taxNumber.isEmpty {
                                 InfoRow(icon: "building.columns",
                                         label: "国税税号 / 统一社会信用代码",
-                                        value: company.taxNumber)
+                                        value: company.taxNumber,
+                                        companyID: company.id)
                             }
                             if !company.taxPassword.isEmpty {
                                 InfoRow(icon: "key",
                                         label: "国税密码",
                                         value: company.taxPassword,
-                                        secret: true)
+                                        secret: true,
+                                        companyID: company.id)
                             }
                             if !company.personalTaxPassword.isEmpty {
                                 InfoRow(icon: "key.fill",
                                         label: "个税密码",
                                         value: company.personalTaxPassword,
-                                        secret: true)
+                                        secret: true,
+                                        companyID: company.id)
                             }
                         }
                     }
@@ -68,7 +73,8 @@ struct CompanyDetailView: View {
                                     icon: item.kind.symbol,
                                     label: item.label.isEmpty ? item.kind.title : item.label,
                                     value: item.value,
-                                    secret: item.secret
+                                    secret: item.secret,
+                                    companyID: company.id
                                 )
                             }
                         }
@@ -134,9 +140,6 @@ struct CompanyDetailView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Text("序号 \(company.order)")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
             }
             Spacer()
         }
@@ -170,6 +173,7 @@ struct InfoRow: View {
     let label: String
     let value: String
     var secret: Bool = false
+    var companyID: UUID? = nil
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -186,7 +190,7 @@ struct InfoRow: View {
 
             Spacer(minLength: 8)
 
-            CopyIconButton(value: value)
+            CopyIconButton(value: value, companyID: companyID)
         }
     }
 }
@@ -228,13 +232,14 @@ struct SecretValueText: View {
 struct CopyIconButton: View {
     let value: String
     var hint: String = "已复制"
+    var companyID: UUID? = nil
 
     @EnvironmentObject private var store: DataStore
     @State private var done = false
 
     var body: some View {
         Button {
-            store.copy(value, hint: hint)
+            store.copy(value, hint: hint, companyID: companyID)
             withAnimation(.easeOut(duration: 0.15)) { done = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 withAnimation(.easeIn(duration: 0.2)) { done = false }

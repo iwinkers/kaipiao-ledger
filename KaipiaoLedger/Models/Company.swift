@@ -120,10 +120,21 @@ struct Company: Identifiable, Codable, Equatable {
     }
 }
 
+/// 单台设备上对某家公司的使用计数。同一设备只写自己的桶，合并时取最大值。
+struct DeviceUsage: Codable, Equatable {
+    var count: Int
+    var lastUsedAt: Date?
+}
+
+/// 使用频率表：公司 UUID 字符串 -> (设备 ID -> 该设备计数)。
+typealias UsageTable = [String: [String: DeviceUsage]]
+
 /// seed.json / 加密 vault.dat 的外层结构。
 struct LedgerPayload: Codable {
     var schemaVersion: Int
     var source: String?
     var companyCount: Int
     var companies: [Company]
+    /// 按设备分桶的复制使用统计；旧版本数据解码为 nil（空）。
+    var usage: UsageTable?
 }
