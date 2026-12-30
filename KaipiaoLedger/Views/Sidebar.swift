@@ -1,0 +1,341 @@
+import SwiftUI
+import AppKit
+
+// MARK: - 侧边栏毛玻璃材质（不随实色板衰减）
+
+struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let fx = NSVisualEffectView()
+        fx.blendingMode = .behindWindow
+        fx.state = .active
+        fx.material = .underWindowBackground
+        fx.autoresizingMask = [.width, .height]
+        return fx
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+// MARK: - 品牌图标（随深浅外观切换）
+
+struct BrandIcon: View {
+    var size: CGFloat = 44
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var image: NSImage? {
+        let name = colorScheme == .dark ? "brand-dark" : "brand-light"
+        if let url = Bundle.main.url(forResource: name, withExtension: "png"),
+           let img = NSImage(contentsOf: url) {
+            return img
+        }
+        return NSApp.applicationIconImage
+    }
+
+    var body: some View {
+        Image(nsImage: image ?? NSImage())
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+    }
+}
+
+// MARK: - 品牌区：图标（点击打开设置）+ 名称 + 版本号
+
+struct BrandHeader: View {
+    let onTapIcon: () -> Void
+
+    private var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = info?["CFBundleVersion"] as? String
+        if let build, !build.isEmpty {
+            return "\(short) (\(build))"
+        }
+        return short
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onTapIcon) {
+                BrandIcon(size: 44)
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help("设置")
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("少年先生的会计助手")
+                    .font(.system(size: 17.5, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(versionText)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 10)
+    }
+}
+
+// MARK: - 玻璃搜索框
+
+struct GlassSearchField: View {
+    @Binding var text: String
+    var prompt: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(.secondary)
+            TextField(prompt, text: $text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13.5))
+                .focused($focused)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+            }
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.quaternary, lineWidth: 0.8))
+    }
+}
+
+// MARK: - 设置面板
+
+struct AppSettingsView: View {
+    @EnvironmentObject private var store: DataStore
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("sidebarOpacity") private var sidebarOpacity = 0.0
+
+    @State private var password = ""
+    @State private var confirmPassword = ""
+    @State private var busy = false
+    @State private var actionError: String?
+    @State private var showDisableConfirm = false
+
+    private var cloud: CloudSync { store.cloud }
+
+    private var timeText: String {
+        guard let date = cloud.lastSync else { return "尚未同步" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "zh_CN")
+        f.dateFormat = "MM月dd日 HH:mm"
+        return "上次同步 \(f.string(from: date))"
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("设置")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("关闭")
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 8)
+
+            Form {
+                appearanceSection
+                cloudSection
+            }
+            .formStyle(.grouped)
+        }
+        .frame(width: 480, height: 560)
+        .onAppear { cloud.refreshRemotePresence() }
+        .alert("关闭 iCloud 同步？", isPresented: $showDisableConfirm) {
+            Button("关闭同步", role: .destructive) { store.disableCloud() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("关闭后本机不再自动同步，iCloud 中已有的加密数据会保留；重新开启需再次输入同步密码。")
+        }
+    }
+
+    // MARK: 外观
+
+    private var appearanceSection: some View {
+        Section("侧边栏") {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("侧边栏不透明度")
+                    Spacer()
+                    Text("\(Int((sidebarOpacity * 100).rounded()))%")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, alignment: .trailing)
+                }
+                Slider(value: $sidebarOpacity, in: 0...1)
+                Text("0% 为纯毛玻璃，100% 为完全实底；拖动即可实时预览。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    // MARK: iCloud
+
+    private var cloudSection: some View {
+        Section("iCloud 同步") {
+            availabilityRow
+
+            if cloud.enabled {
+                enabledContent
+            } else {
+                setupContent
+            }
+
+            if let actionError, !actionError.isEmpty {
+                Label(actionError, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+
+            Text("同步内容经同步密码端到端加密后存入你 iCloud Drive 的「少年先生的会计助手」文件夹，密码不会上传。忘记密码将无法解密云端数据。删除操作仅在本机生效，不会删除其他 Mac 上的记录。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 2)
+        }
+    }
+
+    @ViewBuilder
+    private var availabilityRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: cloud.isAvailable ? "checkmark.icloud.fill" : "xmark.icloud.fill")
+                .foregroundStyle(cloud.isAvailable ? .green : .orange)
+            Text(cloud.isAvailable ? "iCloud Drive 可用" : "未检测到 iCloud Drive")
+                .font(.subheadline)
+            Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private var enabledContent: some View {
+        HStack(spacing: 8) {
+            if cloud.syncing {
+                ProgressView().controlSize(.small)
+                Text("正在同步…")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Text(timeText)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+
+        if let err = cloud.lastError, !err.isEmpty {
+            Label(err, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote)
+                .foregroundStyle(.orange)
+        }
+
+        HStack {
+            Button {
+                Task {
+                    busy = true
+                    await store.syncNow()
+                    busy = false
+                }
+            } label: {
+                Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .disabled(cloud.syncing || busy)
+
+            Spacer()
+
+            Button(role: .destructive) {
+                showDisableConfirm = true
+            } label: {
+                Text("关闭同步")
+            }
+        }
+
+        // 密码错误 / 缺失时允许重新输入。
+        if cloud.lastError != nil {
+            passwordEntry(existingRemote: true)
+        }
+    }
+
+    @ViewBuilder
+    private var setupContent: some View {
+        let hasRemote = cloud.remotePresent
+        Text(hasRemote
+             ? "iCloud 中已有同步数据，请输入同步密码。"
+             : "首次开启：设置一个同步密码，用于在其他 Mac 上解密。")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+
+        passwordEntry(existingRemote: hasRemote)
+
+        if !hasRemote {
+            SecureField("再次输入同步密码", text: $confirmPassword)
+        }
+
+        HStack {
+            Button {
+                Task { await enable() }
+            } label: {
+                if busy {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text(hasRemote ? "输入密码并开启" : "设置密码并开启")
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(busy || password.isEmpty || (!hasRemote && confirmPassword != password))
+
+            if !hasRemote && !confirmPassword.isEmpty && confirmPassword != password {
+                Text("两次输入不一致")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            Spacer()
+        }
+    }
+
+    private func passwordEntry(existingRemote: Bool) -> some View {
+        SecureField(existingRemote ? "同步密码" : "设置同步密码", text: $password)
+    }
+
+    private func enable() async {
+        busy = true
+        actionError = nil
+        do {
+            try await store.enableCloud(password: password)
+            password = ""
+            confirmPassword = ""
+        } catch {
+            actionError = error.localizedDescription
+        }
+        busy = false
+    }
+}

@@ -1,0 +1,39 @@
+name: KaipiaoLedger
+options:
+  bundleIdPrefix: com.iwinkers
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    PRODUCT_NAME: KaipiaoLedger
+    MARKETING_VERSION: "1.1.1"
+    CURRENT_PROJECT_VERSION: "6"
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    DEVELOPMENT_TEAM: QPYM3F5A3Y
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "Apple Development"
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_APP_SANDBOX: NO
+    CODE_SIGNING_ALLOWED: YES
+targets:
+  KaipiaoLedger:
+    type: application
+    platform: macOS
+    sources:
+      - path: KaipiaoLedger
+      - path: Resources
+      - path: AppIcon.icon
+    info:
+      path: KaipiaoLedger/Info.plist
+      properties:
+        CFBundleDisplayName: 少年先生的会计助手
+        CFBundleName: 少年先生的会计助手
+        CFBundleShortVersionString: "1.1.1"
+        CFBundleVersion: "6"
+        CFBundleIconName: AppIcon
+        LSApplicationCategoryType: public.app-category.business
+        NSHumanReadableCopyright: "Copyright © 2026 iwinkers. 仅本机加密存储。"
+        LSMinimumSystemVersion: "14.0"

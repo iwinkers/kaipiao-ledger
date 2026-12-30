@@ -1,0 +1,370 @@
+import Foundation
+import SwiftUI
+import CryptoKit
+
+@MainActor
+final class DataStore: ObservableObject {
+    @Published var companies: [Company] = []
+    @Published var isLocked = true
+    @Published var loadError: String?
+    @Published var toast: String?
+    @Published var showSettings = false
+
+    let cloud = CloudSync()
+
+    private let key: SymmetricKey
+    private let vaultURL: URL
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
+    private var toastTask: Task<Void, Never>?
+    private var cloudPushTask: Task<Void, Never>?
+
+    /// 本机删除时间墓碑：仅防止旧云端快照把刚删条目合并回来，不向其他设备传播删除。
+    private var localDeletions: [UUID: Date] = [:]
+    private let deletionsKey = "localDeletions.v1"
+
+    init() {
+        self.key = Vault.loadOrCreateKey()
+
+        let fm = FileManager.default
+        let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = appSupport.appendingPathComponent("KaipiaoLedger", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        self.vaultURL = dir.appendingPathComponent("vault.dat")
+
+        encoder.outputFormatting = [.prettyPrinted]
+        loadDeletions()
+    }
+
+    // MARK: - 解锁 / 锁定
+
+    func unlock() {
+        loadError = nil
+        do {
+            if FileManager.default.fileExists(atPath: vaultURL.path) {
+                let blob = try Data(contentsOf: vaultURL)
+                let plaintext = try Vault.decrypt(blob, using: key)
+                let payload = try decoder.decode(LedgerPayload.self, from: plaintext)
+                self.companies = normalized(payload.companies)
+            } else {
+                // 首次启动：载入打包在 App 内的 seed.json，随即加密落盘。
+                let seed = try loadBundledSeed()
+                self.companies = normalized(seed.companies)
+                persist()
+            }
+            isLocked = false
+            if cloud.enabled {
+                Task { await safeCloudSync() }
+            }
+        } catch {
+            self.loadError = "数据读取或解密失败：\(error.localizedDescription)"
+        }
+    }
+
+    func lock() {
+        cloudPushTask?.cancel()
+        companies = []
+        isLocked = true
+    }
+
+    /// 为旧数据补齐创建/修改时间，保证 iCloud 合并可比。
+    private func normalized(_ input: [Company]) -> [Company] {
+        let needsTimestamp = input.contains { $0.createdAt == nil || $0.updatedAt == nil }
+        let now = Date()
+        var result = input
+        for i in result.indices {
+            if result[i].createdAt == nil { result[i].createdAt = now }
+            if result[i].updatedAt == nil { result[i].updatedAt = now }
+        }
+        if needsTimestamp {
+            // 时间戳补齐后异步落盘一次（unlock 流程随后也会按需 persist）。
+            Task { @MainActor in persist() }
+        }
+        return result.sorted(by: Self.sortOrder)
+    }
+
+    private static let sortOrder: (Company, Company) -> Bool = {
+        if $0.order != $1.order { return $0.order < $1.order }
+        return $0.name < $1.name
+    }
+
+    // MARK: - 持久化
+
+    @discardableResult
+    func persist() -> Bool {
+        do {
+            let payload = LedgerPayload(
+                schemaVersion: 1,
+                source: "local",
+                companyCount: companies.count,
+                companies: companies
+            )
+            let data = try encoder.encode(payload)
+            let blob = try Vault.encrypt(data, using: key)
+            try blob.write(to: vaultURL, options: [.atomic])
+            return true
+        } catch {
+            self.loadError = "保存失败：\(error.localizedDescription)"
+            return false
+        }
+    }
+
+    // MARK: - 增删改
+
+    func company(id: UUID) -> Company? {
+        companies.first { $0.id == id }
+    }
+
+    func upsert(_ company: Company) {
+        let now = Date()
+        if let index = companies.firstIndex(where: { $0.id == company.id }) {
+            var updated = company
+            updated.createdAt = companies[index].createdAt ?? now
+            updated.updatedAt = now
+            companies[index] = updated
+        } else {
+            var newCompany = company
+            if newCompany.createdAt == nil { newCompany.createdAt = now }
+            newCompany.updatedAt = now
+            let maxOrder = companies.map(\.order).max() ?? 0
+            newCompany.order = maxOrder + 1
+            companies.append(newCompany)
+        }
+        // 同 id 被重新编辑保存（极端情况下撤销删除标记）。
+        localDeletions.removeValue(forKey: company.id)
+        saveDeletions()
+
+        companies.sort(by: Self.sortOrder)
+        persist()
+        scheduleCloudPush()
+    }
+
+    func delete(id: UUID) {
+        localDeletions[id] = Date()
+        saveDeletions()
+        companies.removeAll { $0.id == id }
+        persist()
+        scheduleCloudPush()
+    }
+
+    // MARK: - 搜索
+
+    func search(_ query: String) -> [Company] {
+        let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !keyword.isEmpty else { return companies }
+
+        return companies.filter { company in
+            var parts: [String] = [
+                company.name,
+                company.aliases.joined(separator: " "),
+                company.taxNumber,
+                company.taxPassword,
+                company.personalTaxPassword,
+                company.contacts.map { "\($0.name) \($0.phone)" }.joined(separator: " "),
+                company.items.map { "\($0.label) \($0.value)" }.joined(separator: " ")
+            ]
+            for row in company.rawRows {
+                parts.append(row.joined(separator: " "))
+            }
+            return parts.joined(separator: "\n").lowercased().contains(keyword)
+        }
+    }
+
+    // MARK: - 复制提示
+
+    func copy(_ text: String, hint: String = "已复制") {
+        guard !text.isEmpty else { return }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+
+        toastTask?.cancel()
+        withAnimation(.easeOut(duration: 0.15)) {
+            toast = hint
+        }
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            await MainActor.run {
+                withAnimation(.easeIn(duration: 0.25)) {
+                    if self?.toast == hint { self?.toast = nil }
+                }
+            }
+        }
+    }
+
+    // MARK: - iCloud 同步
+
+    /// 开启同步：保存密码；若云端已有数据先合并，再推送本机快照。
+    func enableCloud(password: String) async throws {
+        let trimmed = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw CloudSyncError.noPassword }
+        guard cloud.isAvailable else { throw CloudSyncError.unavailable }
+
+        cloud.enabled = true
+        cloud.savePassword(trimmed)
+        try await syncFromCloud(password: trimmed)
+    }
+
+    func disableCloud() {
+        cloudPushTask?.cancel()
+        cloud.enabled = false
+        cloud.syncing = false
+    }
+
+    /// 手动立即同步（使用钥匙串中保存的密码）。
+    func syncNow() async {
+        await safeCloudSync()
+    }
+
+    private func safeCloudSync(password: String? = nil) async {
+        do {
+            try await syncFromCloud(password: password)
+        } catch {
+            // 错误已写入 cloud.lastError，设置面板可见；这里不打断主界面。
+        }
+    }
+
+    /// 拉取云端 → 按条目合并 → 落盘 → 推送最新全量密文。
+    func syncFromCloud(password explicitPassword: String? = nil) async throws {
+        guard cloud.enabled else { return }
+        guard !cloud.syncing else { return }
+        guard cloud.isAvailable else {
+            cloud.lastError = CloudSyncError.unavailable.errorDescription
+            throw CloudSyncError.unavailable
+        }
+        guard let password = explicitPassword ?? cloud.savedPassword else {
+            let error = CloudSyncError.noPassword
+            cloud.lastError = error.errorDescription
+            throw error
+        }
+
+        cloud.syncing = true
+        cloud.lastError = nil
+        defer { cloud.syncing = false }
+
+        do {
+            cloud.refreshRemotePresence()
+            var didMerge = false
+
+            if cloud.remotePresent {
+                let remoteData = try cloud.fetchPlaintext(password: password)
+                let remotePayload = try decoder.decode(LedgerPayload.self, from: remoteData)
+                let merged = merge(local: companies, remote: remotePayload.companies)
+                if merged != companies {
+                    companies = merged
+                    didMerge = true
+                }
+            }
+
+            if didMerge { persist() }
+            try pushSnapshot(password: password)
+
+            cloud.lastSync = Date()
+            cloud.lastError = nil
+        } catch {
+            cloud.lastError = error.localizedDescription
+            throw error
+        }
+    }
+
+    private func pushSnapshot(password: String) throws {
+        let payload = LedgerPayload(
+            schemaVersion: 1,
+            source: "icloud",
+            companyCount: companies.count,
+            companies: companies
+        )
+        let data = try encoder.encode(payload)
+        try cloud.pushPlaintext(data, password: password)
+    }
+
+    /// 按稳定 UUID 合并：修订时间新者胜，远端新增取并集；本机删除墓碑内且远端未更新的不复活。
+    func merge(local: [Company], remote: [Company]) -> [Company] {
+        var byID: [UUID: Company] = [:]
+        for company in local {
+            if let current = byID[company.id], current.revisionDate >= company.revisionDate {
+                continue
+            }
+            byID[company.id] = company
+        }
+
+        for incoming in remote {
+            if let deletedAt = localDeletions[incoming.id] {
+                if incoming.revisionDate > deletedAt {
+                    // 其他设备在本机删除之后又编辑了该条目，视为新版本重新接受。
+                    localDeletions.removeValue(forKey: incoming.id)
+                    byID[incoming.id] = incoming
+                }
+                continue
+            }
+
+            if let current = byID[incoming.id] {
+                if incoming.revisionDate > current.revisionDate {
+                    byID[incoming.id] = incoming
+                }
+            } else {
+                byID[incoming.id] = incoming
+            }
+        }
+
+        saveDeletions()
+        return Array(byID.values).sorted(by: Self.sortOrder)
+    }
+
+    /// 本地变更后防抖推送（先拉取合并，避免覆盖其他设备的新增）。
+    private func scheduleCloudPush() {
+        guard cloud.enabled else { return }
+        cloudPushTask?.cancel()
+        cloudPushTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard !Task.isCancelled else { return }
+            await self?.safeCloudSync()
+        }
+    }
+
+    // MARK: - 本机删除墓碑持久化
+
+    private func loadDeletions() {
+        guard let data = UserDefaults.standard.data(forKey: deletionsKey),
+              let raw = try? JSONDecoder().decode([String: Double].self, from: data) else { return }
+        var result: [UUID: Date] = [:]
+        for (key, value) in raw {
+            if let id = UUID(uuidString: key) {
+                result[id] = Date(timeIntervalSince1970: value)
+            }
+        }
+        localDeletions = result
+    }
+
+    private func saveDeletions() {
+        let raw = Dictionary(uniqueKeysWithValues: localDeletions.map {
+            ($0.key.uuidString, $0.value.timeIntervalSince1970)
+        })
+        if let data = try? JSONEncoder().encode(raw) {
+            UserDefaults.standard.set(data, forKey: deletionsKey)
+        }
+    }
+
+    // MARK: - 内置数据
+
+    private func loadBundledSeed() throws -> LedgerPayload {
+        guard let url = Bundle.main.url(forResource: "seed", withExtension: "json") else {
+            // 未随包提供真实种子数据（如开源仓库 / 去数据化安装包）时以空库启动；
+            // 数据由 iCloud 同步或本机加密库提供，也可自行放置 seed.json 后构建。
+            return LedgerPayload(
+                schemaVersion: 1,
+                source: "empty",
+                companyCount: 0,
+                companies: []
+            )
+        }
+        return try decoder.decode(LedgerPayload.self, from: Data(contentsOf: url))
+    }
+
+    #if DEBUG
+    /// 仅 Debug：跳过系统鉴权直接解密，便于自动化截图验证。Release 不包含此入口。
+    func debugUnlockWithoutAuth() {
+        unlock()
+    }
+    #endif
+}

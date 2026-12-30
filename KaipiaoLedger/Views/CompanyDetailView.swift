@@ -1,0 +1,251 @@
+import SwiftUI
+
+struct CompanyDetailView: View {
+    let company: Company
+
+    @EnvironmentObject private var store: DataStore
+    @State private var showEdit = false
+    @State private var confirmDelete = false
+
+    var body: some View {
+        ScrollView {
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 16) {
+                header
+
+                if !company.contacts.isEmpty {
+                    card(title: "联系人", symbol: "person.2.fill") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(company.contacts) { contact in
+                                HStack(spacing: 12) {
+                                    Image(systemName: "person.crop.circle.fill")
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 20)
+                                    Text(contact.name.isEmpty ? "未命名" : contact.name)
+                                        .frame(width: 96, alignment: .leading)
+                                        .font(.body)
+                                    Text(contact.phone)
+                                        .font(.body.monospacedDigit())
+                                        .textSelection(.enabled)
+                                    Spacer()
+                                    CopyIconButton(value: contact.phone, hint: "手机号已复制")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if hasTaxSection {
+                    card(title: "税务信息", symbol: "building.columns.fill") {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if !company.taxNumber.isEmpty {
+                                InfoRow(icon: "building.columns",
+                                        label: "国税税号 / 统一社会信用代码",
+                                        value: company.taxNumber)
+                            }
+                            if !company.taxPassword.isEmpty {
+                                InfoRow(icon: "key",
+                                        label: "国税密码",
+                                        value: company.taxPassword,
+                                        secret: true)
+                            }
+                            if !company.personalTaxPassword.isEmpty {
+                                InfoRow(icon: "key.fill",
+                                        label: "个税密码",
+                                        value: company.personalTaxPassword,
+                                        secret: true)
+                            }
+                        }
+                    }
+                }
+
+                if !company.items.isEmpty {
+                    card(title: "账号 · 备注 · 其他", symbol: "creditcard.fill") {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(company.items) { item in
+                                InfoRow(
+                                    icon: item.kind.symbol,
+                                    label: item.label.isEmpty ? item.kind.title : item.label,
+                                    value: item.value,
+                                    secret: item.secret
+                                )
+                            }
+                        }
+                    }
+                }
+
+                }
+                .padding(28)
+                .frame(maxWidth: 900, alignment: .leading)
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    showEdit = true
+                } label: {
+                    Label("编辑", systemImage: "square.and.pencil")
+                }
+            }
+            ToolbarItem {
+                Button(role: .destructive) {
+                    confirmDelete = true
+                } label: {
+                    Label("删除", systemImage: "trash")
+                }
+            }
+        }
+        .sheet(isPresented: $showEdit) {
+            EditCompanyView(company: company)
+        }
+        .confirmationDialog(
+            "确定删除「\(company.name)」？",
+            isPresented: $confirmDelete,
+            titleVisibility: .visible
+        ) {
+            Button("删除该公司", role: .destructive) {
+                store.delete(id: company.id)
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("其全部联系人、账号、密码与备注将从加密台账中删除，此操作不可撤销。")
+        }
+    }
+
+    // MARK: - 头部
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(company.name)
+                        .font(.system(size: 30, weight: .bold))
+                        .lineLimit(1)
+                    ForEach(company.aliases, id: \.self) { alias in
+                        Text(alias)
+                            .font(.subheadline)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.quaternary, in: Capsule())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text("序号 \(company.order)")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+            Spacer()
+        }
+    }
+
+    private var hasTaxSection: Bool {
+        !company.taxNumber.isEmpty || !company.taxPassword.isEmpty || !company.personalTaxPassword.isEmpty
+    }
+
+    // MARK: - 卡片容器
+
+    private func card<Content: View>(title: String, symbol: String,
+                                     @ViewBuilder content: () -> Content) -> some View {
+        GroupBox {
+            content()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label(title, systemImage: symbol)
+                .font(.headline)
+        }
+    }
+
+}
+
+// MARK: - 信息行
+
+struct InfoRow: View {
+    let icon: String
+    let label: String
+    let value: String
+    var secret: Bool = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(.secondary)
+                .frame(width: 20)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                SecretValueText(value: value, secret: secret)
+            }
+
+            Spacer(minLength: 8)
+
+            CopyIconButton(value: value)
+        }
+    }
+}
+
+/// 密码默认掩码，可切换显示；普通值可选择文本。
+struct SecretValueText: View {
+    let value: String
+    let secret: Bool
+
+    @State private var revealed = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(display)
+                .font(.body)
+                .textSelection(.enabled)
+            if secret {
+                Button {
+                    revealed.toggle()
+                } label: {
+                    Image(systemName: revealed ? "eye.slash" : "eye")
+                        .font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .help(revealed ? "隐藏" : "显示")
+            }
+        }
+    }
+
+    private var display: String {
+        if secret && !revealed {
+            return "••••••••"
+        }
+        return value
+    }
+}
+
+/// 复制按钮，带短暂打勾反馈；复制动作统一走 DataStore 的 toast。
+struct CopyIconButton: View {
+    let value: String
+    var hint: String = "已复制"
+
+    @EnvironmentObject private var store: DataStore
+    @State private var done = false
+
+    var body: some View {
+        Button {
+            store.copy(value, hint: hint)
+            withAnimation(.easeOut(duration: 0.15)) { done = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                withAnimation(.easeIn(duration: 0.2)) { done = false }
+            }
+        } label: {
+            Image(systemName: done ? "checkmark" : "doc.on.doc")
+                .foregroundStyle(done ? .green : .secondary)
+                .frame(width: 18)
+        }
+        .buttonStyle(.borderless)
+        .help("复制")
+        .disabled(value.isEmpty)
+    }
+}
