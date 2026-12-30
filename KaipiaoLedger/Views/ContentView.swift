@@ -208,9 +208,9 @@ struct CompanyRow: View {
     var body: some View {
         // 列表只显示公司名称；联系人、电话、税号等在详情页查看，且仍可被搜索命中。
         Text(company.name)
-            .font(.headline)
+            .font(.system(size: 17, weight: .semibold))
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 5)
+            .padding(.vertical, 7)
     }
 }
