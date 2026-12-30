@@ -25,6 +25,7 @@
 		B27EE0660CD510719AC6CA2C /* brand-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 87F14171CB2FA66ABE142FFF /* brand-dark.png */; };
 		B7BB42FE7DB75CFDEDE14FDE /* Sidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E282816F69F69E87082298 /* Sidebar.swift */; };
 		C3D37AA78023A473326A6AA8 /* DataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E41F46B6D75DB5F19334EB8 /* DataStore.swift */; };
+		D4C341F03B5A6BE0FC115458 /* TransactionInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5408CA9E96BAFD4D80063533 /* TransactionInfoView.swift */; };
 		E01AFCED356242E755BC4A81 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2A9E8EF10210A326A528A3B /* CloudSync.swift */; };
 /* End PBXBuildFile section */
 
@@ -36,6 +37,7 @@
 		3A520FB67D5C82CABFC4925B /* Vault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vault.swift; sourceTree = "<group>"; };
 		3BBD6CBF20B16CD0BBF0A15D /* LedgerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerApp.swift; sourceTree = "<group>"; };
 		4BB952EF463B026B08C1A90B /* KaipiaoLedger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KaipiaoLedger.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5408CA9E96BAFD4D80063533 /* TransactionInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionInfoView.swift; sourceTree = "<group>"; };
 		5E41F46B6D75DB5F19334EB8 /* DataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataStore.swift; sourceTree = "<group>"; };
 		612DE56855CE1DD7E0E0BDB5 /* EditCompanyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCompanyView.swift; sourceTree = "<group>"; };
 		87F14171CB2FA66ABE142FFF /* brand-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "brand-dark.png"; sourceTree = "<group>"; };
@@ -108,6 +110,7 @@
 				D7351005858806E712DDD84C /* LockView.swift */,
 				B5E282816F69F69E87082298 /* Sidebar.swift */,
 				980ECBABEBB84415BF7A6EDB /* TaxCalculatorView.swift */,
+				5408CA9E96BAFD4D80063533 /* TransactionInfoView.swift */,
 				1C657DD628EA536278B66218 /* UpdateView.swift */,
 			);
 			path = Views;
@@ -223,6 +226,7 @@
 				956926871896C0EE216AE785 /* LockView.swift in Sources */,
 				B7BB42FE7DB75CFDEDE14FDE /* Sidebar.swift in Sources */,
 				680A6569690A43324B52ED4A /* TaxCalculatorView.swift in Sources */,
+				D4C341F03B5A6BE0FC115458 /* TransactionInfoView.swift in Sources */,
 				3BA2145D59A4AE2207C62496 /* UpdateView.swift in Sources */,
 				5F6406304FB2FB0149F8448F /* Vault.swift in Sources */,
 			);
@@ -283,7 +287,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 21;
+				CURRENT_PROJECT_VERSION = 22;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = QPYM3F5A3Y;
 				ENABLE_APP_SANDBOX = NO;
@@ -305,7 +309,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.8;
+				MARKETING_VERSION = 1.5.9;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -354,7 +358,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 21;
+				CURRENT_PROJECT_VERSION = 22;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = QPYM3F5A3Y;
 				ENABLE_APP_SANDBOX = NO;
@@ -370,7 +374,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.8;
+				MARKETING_VERSION = 1.5.9;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = KaipiaoLedger;
