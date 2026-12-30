@@ -110,6 +110,7 @@ struct ContentView: View {
             }
             .padding(.horizontal, 8)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             ZStack {
                 // 毛玻璃层不随不透明度衰减；实色板按滑杆叠加（0 纯玻璃，1 实底）。
