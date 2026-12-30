@@ -165,7 +165,7 @@ struct TaxCalculatorView: View {
 
                 resultRow(icon: "building.columns", label: "城建税（7%）", amount: result.cityTax)
                 resultRow(icon: "graduationcap.fill", label: "教育费附加（3%）", amount: result.education)
-                resultRow(icon: "books.fill", label: "地方教育附加（2%）", amount: result.localEducation)
+                resultRow(icon: "book.fill", label: "地方教育附加（2%）", amount: result.localEducation)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
