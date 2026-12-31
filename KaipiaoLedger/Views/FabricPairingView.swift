@@ -15,14 +15,21 @@ struct FabricLot: Identifiable, Codable {
 
 /// 一种布料分组。
 struct FabricGroup: Identifiable, Codable {
+    /// 每种布料默认预置的批次行数。
+    static let defaultLotCount = 10
+
     var id: String
     var name: String
     var lots: [FabricLot]
 
-    init(id: String = UUID().uuidString, name: String, lots: [FabricLot] = [FabricLot()]) {
+    init(id: String = UUID().uuidString, name: String, lots: [FabricLot]? = nil) {
         self.id = id
         self.name = name
-        self.lots = lots
+        self.lots = lots ?? Self.defaultLots()
+    }
+
+    static func defaultLots() -> [FabricLot] {
+        (0..<defaultLotCount).map { _ in FabricLot() }
     }
 }
 
