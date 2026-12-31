@@ -62,9 +62,9 @@ struct BrandHeader: View {
     private var versionText: String { AppVersion.display }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 11) {
             Button(action: onTapIcon) {
-                BrandIcon(size: 38)
+                BrandIcon(size: 40)
             }
             .buttonStyle(.plain)
             .focusable(false)
@@ -72,7 +72,7 @@ struct BrandHeader: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("少年先生的\n会计助手")
-                    .font(.system(size: 16.5, weight: .semibold))
+                    .font(.system(size: 19.5, weight: .semibold))
                     .lineLimit(2)
                 Button {
                     updater.checkForUpdates()
