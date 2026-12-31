@@ -62,18 +62,18 @@ struct BrandHeader: View {
     private var versionText: String { AppVersion.display }
 
     var body: some View {
-        HStack(spacing: 11) {
+        HStack(spacing: 10) {
             Button(action: onTapIcon) {
-                BrandIcon(size: 40)
+                BrandIcon(size: 38)
             }
             .buttonStyle(.plain)
             .focusable(false)
             .help("设置")
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("少年先生的会计助手")
-                    .font(.system(size: 19.5, weight: .semibold))
-                    .lineLimit(1)
+                Text("少年先生的\n会计助手")
+                    .font(.system(size: 16.5, weight: .semibold))
+                    .lineLimit(2)
                 Button {
                     updater.checkForUpdates()
                 } label: {
@@ -105,7 +105,6 @@ struct BrandHeader: View {
                 .animation(.easeInOut(duration: 0.15), value: hoveringVersion)
                 .animation(.easeInOut(duration: 0.2), value: updater.hasUpdate)
             }
-            .frame(height: 40)
             Spacer(minLength: 0)
 
             Button(action: onLock) {

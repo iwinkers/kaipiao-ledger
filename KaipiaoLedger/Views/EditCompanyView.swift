@@ -15,15 +15,16 @@ struct EditCompanyView: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                Section("基本信息") {
-                    TextField("公司名称", text: $draft.name)
-                    TextField("别名（多个用逗号分隔，如 博东 / 阿莱莎）", text: aliasesText)
-                    TextField("国税税号 / 统一社会信用代码", text: $draft.taxNumber)
-                    TextField("国税密码", text: $draft.taxPassword)
-                    TextField("个税密码", text: $draft.personalTaxPassword)
+                Section {
+                    HStack(spacing: 12) {
+                        TextField("公司名称", text: $draft.name)
+                        TextField("别名", text: aliasesText)
+                    }
+                } header: {
+                    sectionHeader("基本信息")
                 }
 
-                Section("联系人") {
+                Section {
                     ForEach($draft.contacts) { $contact in
                         HStack(spacing: 10) {
                             TextField("姓名", text: $contact.name)
@@ -44,9 +45,19 @@ struct EditCompanyView: View {
                         Label("添加联系人", systemImage: "plus.circle")
                     }
                     .buttonStyle(.borderless)
+                } header: {
+                    sectionHeader("联系人")
                 }
 
-                Section("账号 · 海关代码 · 邮箱 · 备注等") {
+                Section {
+                    TextField("国税税号 / 统一社会信用代码", text: $draft.taxNumber)
+                    TextField("国税密码", text: $draft.taxPassword)
+                    TextField("个税密码", text: $draft.personalTaxPassword)
+                } header: {
+                    sectionHeader("税务信息")
+                }
+
+                Section {
                     ForEach($draft.items) { $item in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 10) {
@@ -88,6 +99,8 @@ struct EditCompanyView: View {
                         Label("添加条目", systemImage: "plus.circle")
                     }
                     .buttonStyle(.borderless)
+                } header: {
+                    sectionHeader("账号 · 海关代码 · 邮箱 · 备注等")
                 }
             }
             .formStyle(.grouped)
@@ -95,9 +108,6 @@ struct EditCompanyView: View {
             Divider()
 
             HStack {
-                Text(isNew ? "新增公司" : "编辑「\(draft.name)」")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 Spacer()
                 Button("取消") { dismiss() }
                     .keyboardShortcut(.cancelAction)
@@ -109,7 +119,12 @@ struct EditCompanyView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
         }
-        .frame(width: 680, height: 660)
+        .frame(width: 680)
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 17, weight: .semibold))
     }
 
     private var aliasesText: Binding<String> {

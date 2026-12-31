@@ -112,8 +112,18 @@ enum FabricPairing {
 
 /// 交易信息页面：按布料录入购买 / 销售批次，汇总合计并按先进先出显示配对关系。
 struct FabricPairingView: View {
+    @EnvironmentObject private var store: DataStore
     @AppStorage("fabricGroupsJSON") private var groupsJSON = ""
     @State private var groups: [FabricGroup] = []
+
+    /// 按「购买合计 + 销售合计」之和降序排列；数量越多越靠前，持平保持原顺序。
+    private var orderedGroups: [(id: String, index: Int, total: Double)] {
+        groups.enumerated().map { offset, group in
+            let match = FabricPairing.match(lots: group.lots)
+            return (id: group.id, index: offset, total: match.purchaseTotal + match.saleTotal)
+        }
+        .sorted { $0.total > $1.total }
+    }
 
     var body: some View {
         ScrollView {
@@ -137,9 +147,9 @@ struct FabricPairingView: View {
                                     GridItem(.flexible(), spacing: 16),
                                     GridItem(.flexible(), spacing: 16)],
                           spacing: 16) {
-                    ForEach($groups) { $group in
-                        FabricGroupCard(group: $group, onSync: sync, onDeleteGroup: {
-                            groups.removeAll { $0.id == group.id }
+                    ForEach(orderedGroups, id: \.id) { item in
+                        FabricGroupCard(group: $groups[item.index], onSync: sync, onDeleteGroup: {
+                            groups.removeAll { $0.id == item.id }
                             sync()
                         })
                     }
@@ -173,6 +183,8 @@ struct FabricPairingView: View {
         let onSync: () -> Void
         let onDeleteGroup: () -> Void
 
+        @State private var confirmDelete = false
+
         private var match: FabricGroupMatch { FabricPairing.match(lots: group.lots) }
 
         var body: some View {
@@ -186,9 +198,10 @@ struct FabricPairingView: View {
                             .onChange(of: group.name) { _, _ in onSync() }
                         Spacer()
                         Button(role: .destructive) {
-                            onDeleteGroup()
+                            confirmDelete = true
                         } label: {
                             Image(systemName: "trash.circle")
+                                .font(.system(size: 21))
                                 .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.borderless)
@@ -202,7 +215,8 @@ struct FabricPairingView: View {
                             onDelete: {
                                 group.lots.removeAll { $0.id == lot.id }
                                 onSync()
-                            }
+                            },
+                            onEdit: onSync
                         )
                     }
 
@@ -232,6 +246,18 @@ struct FabricPairingView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .confirmationDialog(
+                "确定删除「\(group.name)」？",
+                isPresented: $confirmDelete,
+                titleVisibility: .visible
+            ) {
+                Button("删除该布料", role: .destructive) {
+                    onDeleteGroup()
+                }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text("该布料及其全部批次将从台账中删除，此操作不可撤销。")
             }
         }
 
@@ -318,6 +344,7 @@ struct FabricPairingView: View {
         private struct LotRow: View {
             @Binding var lot: FabricLot
             let onDelete: () -> Void
+            let onEdit: () -> Void
 
             var body: some View {
                 HStack(spacing: 12) {
@@ -325,10 +352,12 @@ struct FabricPairingView: View {
                         .textFieldStyle(.plain)
                         .monospacedDigit()
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .onChange(of: lot.purchase) { _, _ in onEdit() }
                     TextField("销售数量", text: $lot.sale)
                         .textFieldStyle(.plain)
                         .monospacedDigit()
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .onChange(of: lot.sale) { _, _ in onEdit() }
                     Button(action: onDelete) {
                         Image(systemName: "minus.circle")
                             .foregroundStyle(.secondary)
@@ -352,6 +381,7 @@ struct FabricPairingView: View {
 
     private func sync() {
         groupsJSON = encode(groups)
+        store.setMisc("fabricGroupsJSON", value: groupsJSON)
     }
 
     private func decode(_ raw: String) -> [FabricGroup] {

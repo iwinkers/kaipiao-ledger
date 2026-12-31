@@ -51,7 +51,7 @@ struct ContentView: View {
         NavigationSplitView {
             sidebar
                 .navigationTitle("")
-                .navigationSplitViewColumnWidth(min: 300, ideal: 300, max: 300)
+                .navigationSplitViewColumnWidth(min: 246, ideal: 246, max: 246)
         } content: {
             if navItem == .taxCalc {
                 TaxCalculatorView()

@@ -11,6 +11,15 @@ final class DataStore: ObservableObject {
     @Published var showSettings = false
     /// 复制使用频率（按设备分桶），随加密库与 iCloud 同步。
     @Published var usage: UsageTable = [:]
+    /// 需跨设备同步的零散录入项（收入成本、交易配对、税费计算器），键为 AppStorage 键名，值为原始字符串。
+    @Published var misc: [String: String] = [:]
+
+    /// 参与 iCloud 同步的录入键；偏好类设置（侧边栏不透明度 / 自动检查更新 / 解锁宽限期）不跨设备。
+    static let syncedMiscKeys: Set<String> = [
+        "transProductionCost", "transProcessRows", "transSalesRows",
+        "fabricGroupsJSON",
+        "taxCalcOutputVAT", "taxCalcInputVAT", "taxCalcSales", "taxCalcRetained"
+    ]
 
     let cloud = CloudSync()
 
@@ -60,10 +69,13 @@ final class DataStore: ObservableObject {
                 let payload = try decoder.decode(LedgerPayload.self, from: plaintext)
                 self.companies = normalized(payload.companies)
                 self.usage = payload.usage ?? [:]
+                applyMisc(payload.misc ?? [:])
             } else {
                 // 首次启动：载入打包在 App 内的 seed.json，随即加密落盘。
                 let seed = try loadBundledSeed()
                 self.companies = normalized(seed.companies)
+                self.usage = seed.usage ?? [:]
+                applyMisc(seed.misc ?? [:])
                 persist()
             }
             isLocked = false
@@ -112,7 +124,8 @@ final class DataStore: ObservableObject {
                 source: "local",
                 companyCount: companies.count,
                 companies: companies,
-                usage: usage
+                usage: usage,
+                misc: misc
             )
             let data = try encoder.encode(payload)
             let blob = try Vault.encrypt(data, using: key)
@@ -250,6 +263,47 @@ final class DataStore: ObservableObject {
         return result
     }
 
+    // MARK: - 同步录入项（misc）
+
+    /// 解锁时把云端快照中的录入项回填到本机：本机已有值则保留本机，缺失项采用云端值。
+    private func applyMisc(_ remote: [String: String]) {
+        for key in Self.syncedMiscKeys {
+            if let local = UserDefaults.standard.string(forKey: key) {
+                misc[key] = local
+            } else if let remoteValue = remote[key] {
+                UserDefaults.standard.set(remoteValue, forKey: key)
+                misc[key] = remoteValue
+            }
+        }
+    }
+
+    /// 读取一个需同步的录入项。
+    func miscValue(_ key: String) -> String {
+        misc[key] ?? UserDefaults.standard.string(forKey: key) ?? ""
+    }
+
+    /// 写入一个需同步的录入项：更新内存与 UserDefaults，落盘并防抖推送云端。
+    func setMisc(_ key: String, value: String) {
+        guard Self.syncedMiscKeys.contains(key) else { return }
+        misc[key] = value
+        UserDefaults.standard.set(value, forKey: key)
+        persist()
+        scheduleCloudPush()
+    }
+
+    /// 合并两端录入项：本机非空则保留本机，本机为空时采用云端值。
+    private func mergeMisc(local: [String: String], remote: [String: String]) -> [String: String] {
+        var result = local
+        for key in Self.syncedMiscKeys {
+            let localValue = local[key] ?? ""
+            let remoteValue = remote[key] ?? ""
+            if localValue.isEmpty, !remoteValue.isEmpty {
+                result[key] = remoteValue
+            }
+        }
+        return result
+    }
+
     private func maxDate(_ a: Date?, _ b: Date?) -> Date? {
         switch (a, b) {
         case (let x?, let y?): return max(x, y)
@@ -351,6 +405,15 @@ final class DataStore: ObservableObject {
                     usage = mergedUsage
                     didMerge = true
                 }
+
+                let mergedMisc = mergeMisc(local: misc, remote: remotePayload.misc ?? [:])
+                if mergedMisc != misc {
+                    misc = mergedMisc
+                    for (key, value) in mergedMisc where Self.syncedMiscKeys.contains(key) {
+                        UserDefaults.standard.set(value, forKey: key)
+                    }
+                    didMerge = true
+                }
             }
 
             if didMerge { persist() }
@@ -370,7 +433,8 @@ final class DataStore: ObservableObject {
             source: "icloud",
             companyCount: companies.count,
             companies: companies,
-            usage: usage
+            usage: usage,
+            misc: misc
         )
         let data = try encoder.encode(payload)
         try cloud.pushPlaintext(data, password: password)

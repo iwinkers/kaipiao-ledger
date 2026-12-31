@@ -137,4 +137,6 @@ struct LedgerPayload: Codable {
     var companies: [Company]
     /// 按设备分桶的复制使用统计；旧版本数据解码为 nil（空）。
     var usage: UsageTable?
+    /// 需跨设备同步的零散录入项（收入成本、交易配对、税费计算器），键为 AppStorage 键名，值为原始字符串；旧版本解码为 nil。
+    var misc: [String: String]?
 }

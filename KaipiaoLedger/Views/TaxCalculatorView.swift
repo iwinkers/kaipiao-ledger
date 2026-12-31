@@ -65,6 +65,7 @@ enum TaxCalculator {
 
 /// 计提税费计算器页面。
 struct TaxCalculatorView: View {
+    @EnvironmentObject private var store: DataStore
     @AppStorage("taxCalcOutputVAT") private var outputVATText = ""
     @AppStorage("taxCalcInputVAT") private var inputVATText = ""
     @AppStorage("taxCalcSales") private var salesText = ""
@@ -103,6 +104,10 @@ struct TaxCalculatorView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("")
+        .onChange(of: outputVATText) { _, v in store.setMisc("taxCalcOutputVAT", value: v) }
+        .onChange(of: inputVATText) { _, v in store.setMisc("taxCalcInputVAT", value: v) }
+        .onChange(of: salesText) { _, v in store.setMisc("taxCalcSales", value: v) }
+        .onChange(of: retainedText) { _, v in store.setMisc("taxCalcRetained", value: v) }
     }
 
     // MARK: - 输入

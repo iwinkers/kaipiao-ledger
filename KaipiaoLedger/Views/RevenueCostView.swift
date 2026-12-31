@@ -59,6 +59,7 @@ private struct MoneyRow: Identifiable {
 
 /// 收入与成本页面：加工/销售收入归集与成本分摊。
 struct RevenueCostView: View {
+    @EnvironmentObject private var store: DataStore
     @AppStorage("transProductionCost") private var productionCostText = ""
     @AppStorage("transProcessRows") private var processRowsJSON = ""
     @AppStorage("transSalesRows") private var salesRowsJSON = ""
@@ -102,6 +103,9 @@ struct RevenueCostView: View {
             if processRows.isEmpty { processRows = decode(processRowsJSON) }
             if salesRows.isEmpty { salesRows = decode(salesRowsJSON) }
         }
+        .onChange(of: productionCostText) { _, newValue in
+            store.setMisc("transProductionCost", value: newValue)
+        }
     }
 
     // MARK: - 收入归集
@@ -130,13 +134,15 @@ struct RevenueCostView: View {
     }
 
     private func rowGroup(title: String, rows: Binding<[MoneyRow]>, placeholder: String, icon: String, onSync: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let count = rows.wrappedValue.count
+        return VStack(alignment: .leading, spacing: 10) {
             ForEach(rows.wrappedValue.indices, id: \.self) { idx in
                 DetailRow(
                     row: rows[idx],
-                    label: idx == 0 ? title : nil,
+                    label: rowLabel(title: title, count: count, idx: idx),
                     icon: icon,
                     placeholder: placeholder,
+                    canDelete: idx != 0,
                     onDelete: {
                         rows.wrappedValue.removeAll { $0.id == rows.wrappedValue[idx].id }
                         onSync()
@@ -154,11 +160,17 @@ struct RevenueCostView: View {
         }
     }
 
+    /// 单行直接用名称；多行依次为「名称（1）」「名称（2）」…。
+    private func rowLabel(title: String, count: Int, idx: Int) -> String {
+        count <= 1 ? title : "\(title)（\(idx + 1)）"
+    }
+
     private struct DetailRow: View {
         @Binding var row: MoneyRow
-        let label: String?
+        let label: String
         let icon: String
         let placeholder: String
+        let canDelete: Bool
         let onDelete: () -> Void
 
         var body: some View {
@@ -166,21 +178,25 @@ struct RevenueCostView: View {
                 Image(systemName: icon)
                     .foregroundStyle(.secondary)
                     .frame(width: 22)
-                Text(label ?? "")
+                Text(label)
                     .font(.system(size: 16))
-                    .frame(width: 116, alignment: .leading)
+                    .frame(width: 132, alignment: .leading)
                 TextField(placeholder, text: $row.text)
                     .font(.system(size: 16))
                     .textFieldStyle(.roundedBorder)
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: 30)
-                Button(action: onDelete) {
-                    Image(systemName: "minus.circle")
-                        .foregroundStyle(.secondary)
+                if canDelete {
+                    Button(action: onDelete) {
+                        Image(systemName: "minus.circle")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("删除此行")
+                } else {
+                    Color.clear.frame(width: 24)
                 }
-                .buttonStyle(.borderless)
-                .help("删除此行")
             }
         }
     }
@@ -267,10 +283,12 @@ struct RevenueCostView: View {
 
     private func syncProcessRows() {
         processRowsJSON = encode(processRows.map(\.text))
+        store.setMisc("transProcessRows", value: processRowsJSON)
     }
 
     private func syncSalesRows() {
         salesRowsJSON = encode(salesRows.map(\.text))
+        store.setMisc("transSalesRows", value: salesRowsJSON)
     }
 
     private func encode(_ rows: [String]) -> String {

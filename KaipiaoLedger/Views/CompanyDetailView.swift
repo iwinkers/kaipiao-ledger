@@ -82,7 +82,7 @@ struct CompanyDetailView: View {
                 }
 
                 }
-                .padding(.top, 10)
+                .padding(.top, -5)
                 .padding(.horizontal, 28)
                 .padding(.bottom, 28)
                 .frame(maxWidth: 900, alignment: .leading)
@@ -127,24 +127,24 @@ struct CompanyDetailView: View {
     // MARK: - 头部
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(company.name)
-                        .font(.system(size: 30, weight: .bold))
-                        .lineLimit(1)
-                    ForEach(company.aliases, id: \.self) { alias in
-                        Text(alias)
-                            .font(.subheadline)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(.quaternary, in: Capsule())
-                            .foregroundStyle(.secondary)
-                    }
+        HStack(spacing: 10) {
+            Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(company.name)
+                    .font(.system(size: 30, weight: .bold))
+                    .lineLimit(1)
+                ForEach(company.aliases, id: \.self) { alias in
+                    Text(alias)
+                        .font(.subheadline)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.quaternary, in: Capsule())
+                        .foregroundStyle(.secondary)
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var hasTaxSection: Bool {
