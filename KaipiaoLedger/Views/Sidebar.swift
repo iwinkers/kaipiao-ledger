@@ -47,7 +47,7 @@ struct BrandIcon: View {
             .resizable()
             .interpolation(.high)
             .frame(width: size, height: size)
-            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.2237, style: .continuous))
     }
 }
 

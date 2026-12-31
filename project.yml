@@ -31,8 +31,8 @@ targets:
       properties:
         CFBundleDisplayName: 少年先生的会计助手
         CFBundleName: 少年先生的会计助手
-        CFBundleShortVersionString: "1.5.18"
-        CFBundleVersion: "31"
+        CFBundleShortVersionString: "1.5.19"
+        CFBundleVersion: "32"
         CFBundleIconName: AppIcon
         # 应用搭（UpdateRadar）据此零改动识别 GitHub 更新源；
         # 仅当仓库可匿名访问（公开）时，应用搭才能查询 Release。

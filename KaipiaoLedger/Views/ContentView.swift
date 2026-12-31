@@ -42,7 +42,6 @@ struct ContentView: View {
     /// 搜索 + 频率排序结果缓存，仅在 query / 公司列表 / 使用统计变化时重算。
     @State private var cachedResults: [Company] = []
     @Environment(\.controlActiveState) private var controlActiveState
-    @Environment(\.colorScheme) private var colorScheme
 
     private var results: [Company] { cachedResults }
 
@@ -127,12 +126,14 @@ struct ContentView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
 
-            VStack(spacing: 2) {
+            List(selection: $navItem) {
                 ForEach(NavItem.allCases) { item in
-                    navRow(item)
+                    navRow(item).tag(item)
                 }
             }
-            .padding(.horizontal, 8)
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 2, for: .scrollContent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
@@ -151,37 +152,28 @@ struct ContentView: View {
         let selected = navItem == item
         let active = controlActiveState == .key
         let iconColor: Color = selected ? (active ? .white : .accentColor) : .accentColor
-        return Button {
-            navItem = item
-        } label: {
-            HStack(spacing: 9) {
-                Image(systemName: item.symbol)
-                    .font(.system(size: 15))
-                    .frame(width: 22)
-                    .foregroundStyle(iconColor)
-                Text(item.title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(selected && active ? .white : .primary)
-                Spacer(minLength: 6)
-                if item == .companies {
-                    Text("\(store.companies.count)")
-                        .font(.system(size: 12.5))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(Color.secondary.opacity(0.16)))
-                }
+        return HStack(spacing: 9) {
+            Image(systemName: item.symbol)
+                .font(.system(size: 15))
+                .frame(width: 22)
+                .foregroundStyle(iconColor)
+            Text(item.title)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1)
+                .foregroundStyle(selected && active ? .white : .primary)
+            Spacer(minLength: 6)
+            if item == .companies {
+                Text("\(store.companies.count)")
+                    .font(.system(size: 12.5))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(Color.secondary.opacity(0.16)))
             }
-            .padding(.vertical, 7)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .background(
-            selected
-                ? (colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.06))
-                : .clear,
-            in: RoundedRectangle(cornerRadius: 10))
+        .padding(.vertical, 7)
+        .contentShape(Rectangle())
     }
 
     // MARK: - 第二栏：公司列表
