@@ -266,15 +266,16 @@ struct AppSettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("侧边栏不透明度")
+                        .font(.system(size: 15))
                     Spacer()
                     Text("\(Int((sidebarOpacity * 100).rounded()))%")
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(.system(size: 13, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .frame(width: 44, alignment: .trailing)
                 }
                 Slider(value: $sidebarOpacity, in: 0...1)
-                Text("0% 为纯毛玻璃，100% 为完全实底；拖动即可实时预览。")
-                    .font(.caption)
+                Text("0% 毛玻璃，100% 实底，拖动实时预览。")
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
@@ -290,15 +291,16 @@ struct AppSettingsView: View {
                 Text("8 小时内免密").tag(8)
                 Text("24 小时内免密").tag(24)
             }
+            .font(.system(size: 15))
 
             if let status = graceStatusText {
                 Text(status)
-                    .font(.caption)
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
 
-            Text("从最近一次通过触控 ID 或开机密码验证起算，宽限期内重新打开 App 可直接进入；免密进入不会延长时限。手动点击锁定后仍需立即验证。")
-                .font(.caption)
+            Text("宽限期内重开免验证；到期或手动锁定后需重新验证。")
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
         }
         .onChange(of: graceHours) { _, newValue in
@@ -343,36 +345,32 @@ struct AppSettingsView: View {
     private var updateSection: some View {
         Section("软件更新") {
             Toggle("自动检查更新", isOn: $autoCheckUpdates)
+                .font(.system(size: 15))
 
             HStack(spacing: 8) {
                 Text("当前版本 \(AppVersion.display)")
-                    .font(.subheadline)
+                    .font(.system(size: 15))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
                 if updater.hasUpdate, let newVersion = updater.release?.version {
                     Text("发现 \(newVersion)")
-                        .font(.caption.weight(.semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.green)
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 8)
-
-                Button(updater.hasUpdate ? "立即更新" : "检查更新") {
-                    checkFromSettings()
-                }
-                .disabled(updater.checking)
             }
 
             if let text = lastCheckText {
                 Text(text)
-                    .font(.caption)
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
 
-            Text("开启后在启动时静默查询新版本，不会自动下载或退出；发现新版本后会在侧边栏版本号上提示，由你确认安装。")
-                .font(.caption)
+            Text("启动时静默检查，不自动下载，发现新版在版本号提示。")
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
         }
     }
@@ -383,20 +381,6 @@ struct AppSettingsView: View {
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "MM月dd日 HH:mm"
         return "上次检查 \(f.string(from: date))"
-    }
-
-    /// 设置与更新是两个独立 sheet：先关闭设置，再弹出更新面板。
-    private func checkFromSettings() {
-        let cachedUpdate = updater.hasUpdate
-        dismiss()
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 450_000_000)
-            if cachedUpdate {
-                updater.presented = true
-            } else {
-                updater.checkForUpdates()
-            }
-        }
     }
 
     // MARK: iCloud
@@ -413,12 +397,12 @@ struct AppSettingsView: View {
 
             if let actionError, !actionError.isEmpty {
                 Label(actionError, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
+                    .font(.system(size: 13))
                     .foregroundStyle(.orange)
             }
 
-            Text("同步内容经同步密码端到端加密后存入你 iCloud 云盘的「少年先生的会计助手」文件夹，密码不会上传。忘记密码将无法解密云端数据。删除操作仅在本机生效，不会删除其他 Mac 上的记录。")
-                .font(.caption)
+            Text("数据端到端加密存入 iCloud，删除仅在本机生效。")
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .padding(.top, 2)
         }
@@ -431,7 +415,7 @@ struct AppSettingsView: View {
             Image(systemName: cloud.isAvailable ? "checkmark.icloud.fill" : "xmark.icloud.fill")
                 .foregroundStyle(cloud.isAvailable ? .green : .orange)
             Text(cloud.isAvailable ? "iCloud 云盘可用" : "未检测到 iCloud 云盘")
-                .font(.subheadline)
+                .font(.system(size: 15))
                 .lineLimit(1)
 
             if cloud.enabled {
@@ -439,12 +423,12 @@ struct AppSettingsView: View {
                 if cloud.syncing {
                     ProgressView().controlSize(.small)
                     Text("正在同步…")
-                        .font(.subheadline)
+                        .font(.system(size: 15))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else {
                     Text(timeText)
-                        .font(.subheadline)
+                        .font(.system(size: 15))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -459,7 +443,7 @@ struct AppSettingsView: View {
     private var enabledContent: some View {
         if let err = cloud.lastError, !err.isEmpty {
             Label(err, systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote)
+                .font(.system(size: 13))
                 .foregroundStyle(.orange)
         }
 
@@ -495,8 +479,8 @@ struct AppSettingsView: View {
         let hasRemote = cloud.remotePresent
         Text(hasRemote
              ? "iCloud 中已有同步数据，请输入同步密码。"
-             : "首次开启：设置一个同步密码，用于在其他 Mac 上解密。")
-            .font(.subheadline)
+             : "设置同步密码，用于其他 Mac 解密。")
+            .font(.system(size: 15))
             .foregroundStyle(.secondary)
 
         passwordEntry(existingRemote: hasRemote)
@@ -520,7 +504,7 @@ struct AppSettingsView: View {
 
             if !hasRemote && !confirmPassword.isEmpty && confirmPassword != password {
                 Text("两次输入不一致")
-                    .font(.caption)
+                    .font(.system(size: 13))
                     .foregroundStyle(.red)
             }
             Spacer()

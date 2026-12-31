@@ -86,11 +86,11 @@ struct RevenueCostView: View {
                 }
 
                 Text("加工销售总计 = 加工收入总计 + 销售收入总计；加工收入占比 = 加工收入总计 / 加工销售总计。加工成本按加工收入占比分摊生产成本合计，生产成本 = 生产成本合计 − 加工成本。")
-                    .font(.caption)
+                    .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
             }
-            .padding(.top, 10)
+            .padding(.top, -5)
             .padding(.horizontal, 28)
             .padding(.bottom, 28)
             .frame(maxWidth: 900, alignment: .leading)
@@ -119,7 +119,8 @@ struct RevenueCostView: View {
                 resultRow(icon: "sum", label: "加工销售总计", amount: result.grandTotal)
                 ratioRow(icon: "percent", label: "加工收入占比", ratio: result.processRatio)
             }
-            .padding(.horizontal, 12)
+            .padding(.leading, 0)
+            .padding(.trailing, 12)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
@@ -130,16 +131,14 @@ struct RevenueCostView: View {
 
     private func rowGroup(title: String, rows: Binding<[MoneyRow]>, placeholder: String, icon: String, onSync: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.secondary)
-            ForEach(rows) { row in
+            ForEach(rows.wrappedValue.indices, id: \.self) { idx in
                 DetailRow(
-                    row: row,
+                    row: rows[idx],
+                    label: idx == 0 ? title : nil,
                     icon: icon,
                     placeholder: placeholder,
                     onDelete: {
-                        rows.wrappedValue.removeAll { $0.id == row.id }
+                        rows.wrappedValue.removeAll { $0.id == rows.wrappedValue[idx].id }
                         onSync()
                     }
                 )
@@ -157,6 +156,7 @@ struct RevenueCostView: View {
 
     private struct DetailRow: View {
         @Binding var row: MoneyRow
+        let label: String?
         let icon: String
         let placeholder: String
         let onDelete: () -> Void
@@ -166,6 +166,9 @@ struct RevenueCostView: View {
                 Image(systemName: icon)
                     .foregroundStyle(.secondary)
                     .frame(width: 22)
+                Text(label ?? "")
+                    .font(.system(size: 16))
+                    .frame(width: 116, alignment: .leading)
                 TextField(placeholder, text: $row.text)
                     .font(.system(size: 16))
                     .textFieldStyle(.roundedBorder)
@@ -192,7 +195,8 @@ struct RevenueCostView: View {
                 resultRow(icon: "gearshape.fill", label: "加工成本", amount: result.processCost)
                 resultRow(icon: "building.2", label: "生产成本", amount: result.productionCost)
             }
-            .padding(.horizontal, 12)
+            .padding(.leading, 0)
+            .padding(.trailing, 12)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {

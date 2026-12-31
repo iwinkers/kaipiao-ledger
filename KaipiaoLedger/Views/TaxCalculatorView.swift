@@ -91,11 +91,11 @@ struct TaxCalculatorView: View {
                 }
 
                 Text("城建税 7%、教育费附加 3%、地方教育附加 2%；均按减半征收，先四舍五入到分，再减半并截断到分。应纳税额为负或为零时不计提附加税费。")
-                    .font(.caption)
+                    .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
             }
-            .padding(.top, 10)
+            .padding(.top, -5)
             .padding(.horizontal, 28)
             .padding(.bottom, 28)
             .frame(maxWidth: 900, alignment: .leading)
@@ -113,9 +113,10 @@ struct TaxCalculatorView: View {
                 calcField(icon: "arrow.up.circle", label: "销项税额", text: $outputVATText, placeholder: "本月销项税额")
                 calcField(icon: "arrow.down.circle", label: "进项税额", text: $inputVATText, placeholder: "本月进项税额")
                 calcField(icon: "banknote", label: "产品销售收入", text: $salesText, placeholder: "本月产品销售收入")
-                calcField(icon: "bookmark", label: "上月留抵", text: $retainedText, placeholder: "留抵填负数，如 -5000；无则填 0")
+                calcField(icon: "bookmark", label: "上月留抵", text: $retainedText, placeholder: "留抵填负数，如 -5000")
             }
-            .padding(.horizontal, 12)
+            .padding(.leading, 0)
+            .padding(.trailing, 12)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
@@ -146,7 +147,10 @@ struct TaxCalculatorView: View {
     private var resultCard: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "banknote.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22)
                     Text("应纳税额")
                         .font(.system(size: 16))
                     Spacer()
@@ -154,7 +158,10 @@ struct TaxCalculatorView: View {
                         .font(.system(size: 18, weight: .semibold))
                         .monospacedDigit()
                 }
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "percent")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22)
                     Text("税负率")
                         .font(.system(size: 16))
                     Spacer()
@@ -170,7 +177,8 @@ struct TaxCalculatorView: View {
                 resultRow(icon: "graduationcap.fill", label: "教育费附加（3%）", amount: result.education)
                 resultRow(icon: "book.fill", label: "地方教育附加（2%）", amount: result.localEducation)
             }
-            .padding(.horizontal, 12)
+            .padding(.leading, 0)
+            .padding(.trailing, 12)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {

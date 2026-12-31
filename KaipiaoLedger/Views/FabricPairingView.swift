@@ -118,19 +118,31 @@ struct FabricPairingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("交易信息")
-                    .font(.system(size: 30, weight: .bold))
-
-                Text("按布料逐批录入购买、销售数量，自动汇总合计；购买批次整笔不拆分，一笔销售由多笔整批购买凑成。")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 4)
-
-                ForEach($groups) { $group in
-                    FabricGroupCard(group: $group, onSync: sync, onDeleteGroup: {
-                        groups.removeAll { $0.id == group.id }
+                HStack(spacing: 12) {
+                    Text("交易信息")
+                        .font(.system(size: 30, weight: .bold))
+                    Spacer(minLength: 0)
+                    Button {
+                        groups.append(FabricGroup(name: "新布料"))
                         sync()
-                    })
+                    } label: {
+                        Label("添加布料", systemImage: "plus")
+                            .font(.system(size: 15, weight: .medium))
+                    }
+                    .buttonStyle(.borderless)
+                    .help("添加一种布料")
+                }
+
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 16),
+                                    GridItem(.flexible(), spacing: 16),
+                                    GridItem(.flexible(), spacing: 16)],
+                          spacing: 16) {
+                    ForEach($groups) { $group in
+                        FabricGroupCard(group: $group, onSync: sync, onDeleteGroup: {
+                            groups.removeAll { $0.id == group.id }
+                            sync()
+                        })
+                    }
                 }
 
                 if groups.isEmpty {
@@ -141,7 +153,7 @@ struct FabricPairingView: View {
                     )
                 }
             }
-            .padding(.top, 10)
+            .padding(.top, -5)
             .padding(.horizontal, 28)
             .padding(.bottom, 28)
             .frame(maxWidth: 900, alignment: .leading)
@@ -168,8 +180,10 @@ struct FabricPairingView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     // 标题行：名称（固定不可改）+ 删除布料
                     HStack(spacing: 10) {
-                        Text(group.name)
+                        TextField("布料名称", text: $group.name)
                             .font(.system(size: 15, weight: .semibold))
+                            .textFieldStyle(.plain)
+                            .onChange(of: group.name) { _, _ in onSync() }
                         Spacer()
                         Button(role: .destructive) {
                             onDeleteGroup()
@@ -180,9 +194,6 @@ struct FabricPairingView: View {
                         .buttonStyle(.borderless)
                         .help("删除这种布料")
                     }
-
-                    // 表头
-                    headerRow
 
                     // 批次行
                     ForEach($group.lots) { $lot in
@@ -225,21 +236,6 @@ struct FabricPairingView: View {
         }
 
         // MARK: 表头 / 合计
-
-        private var headerRow: some View {
-            HStack(spacing: 12) {
-                Text("购买数量")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("销售数量")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Color.clear.frame(width: 24)
-            }
-            .padding(.horizontal, 4)
-        }
 
         private var totalRow: some View {
             VStack(alignment: .leading, spacing: 6) {

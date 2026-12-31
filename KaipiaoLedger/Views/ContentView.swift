@@ -192,8 +192,8 @@ struct ContentView: View {
                 .buttonStyle(.borderless)
                 .help("新增一家公司")
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
+            .padding(.horizontal, 28)
+            .padding(.top, -5)
             .padding(.bottom, 12)
 
             List(selection: $selection) {
