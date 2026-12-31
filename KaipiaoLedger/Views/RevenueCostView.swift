@@ -80,8 +80,10 @@ struct RevenueCostView: View {
                 Text("收入与成本")
                     .font(.system(size: 30, weight: .bold))
 
-                revenueCard
-                costCard
+                HStack(alignment: .top, spacing: 16) {
+                    revenueCard
+                    costCard
+                }
 
                 Text("加工销售总计 = 加工收入总计 + 销售收入总计；加工收入占比 = 加工收入总计 / 加工销售总计。加工成本按加工收入占比分摊生产成本合计，生产成本 = 生产成本合计 − 加工成本。")
                     .font(.caption)
@@ -122,14 +124,14 @@ struct RevenueCostView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label("收入归集", systemImage: "tray.full")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
         }
     }
 
     private func rowGroup(title: String, rows: Binding<[MoneyRow]>, placeholder: String, icon: String, onSync: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.secondary)
             ForEach(rows) { row in
                 DetailRow(
@@ -163,12 +165,13 @@ struct RevenueCostView: View {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .foregroundStyle(.secondary)
-                    .frame(width: 20)
+                    .frame(width: 22)
                 TextField(placeholder, text: $row.text)
+                    .font(.system(size: 16))
                     .textFieldStyle(.roundedBorder)
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 28)
+                    .frame(height: 30)
                 Button(action: onDelete) {
                     Image(systemName: "minus.circle")
                         .foregroundStyle(.secondary)
@@ -194,7 +197,7 @@ struct RevenueCostView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label("成本分摊", systemImage: "briefcase")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
         }
     }
 
@@ -202,15 +205,16 @@ struct RevenueCostView: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: icon)
                 .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .frame(width: 22)
             Text(label)
-                .font(.system(size: 15))
-                .frame(width: 110, alignment: .leading)
+                .font(.system(size: 16))
+                .frame(width: 116, alignment: .leading)
             TextField(placeholder, text: text)
+                .font(.system(size: 16))
                 .textFieldStyle(.roundedBorder)
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 28)
+                .frame(height: 30)
         }
     }
 
@@ -220,12 +224,12 @@ struct RevenueCostView: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: icon)
                 .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .frame(width: 22)
             Text(label)
-                .font(.system(size: 15))
+                .font(.system(size: 16))
             Spacer()
             Text(money(amount))
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .monospacedDigit()
                 .textSelection(.enabled)
         }
@@ -235,12 +239,12 @@ struct RevenueCostView: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: icon)
                 .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .frame(width: 22)
             Text(label)
-                .font(.system(size: 15))
+                .font(.system(size: 16))
             Spacer()
             Text(rateText(ratio))
-                .font(.system(size: 15))
+                .font(.system(size: 16))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }

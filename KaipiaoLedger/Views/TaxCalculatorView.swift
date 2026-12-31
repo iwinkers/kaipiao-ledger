@@ -85,8 +85,10 @@ struct TaxCalculatorView: View {
                 Text("计提税费计算器")
                     .font(.system(size: 30, weight: .bold))
 
-                inputCard
-                resultCard
+                HStack(alignment: .top, spacing: 16) {
+                    inputCard
+                    resultCard
+                }
 
                 Text("城建税 7%、教育费附加 3%、地方教育附加 2%；均按减半征收，先四舍五入到分，再减半并截断到分。应纳税额为负或为零时不计提附加税费。")
                     .font(.caption)
@@ -118,7 +120,7 @@ struct TaxCalculatorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label("计税依据", systemImage: "number")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
         }
     }
 
@@ -126,15 +128,16 @@ struct TaxCalculatorView: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: icon)
                 .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .frame(width: 22)
             Text(label)
-                .font(.system(size: 15))
-                .frame(width: 110, alignment: .leading)
+                .font(.system(size: 16))
+                .frame(width: 116, alignment: .leading)
             TextField(placeholder, text: text)
+                .font(.system(size: 16))
                 .textFieldStyle(.roundedBorder)
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 28)
+                .frame(height: 30)
         }
     }
 
@@ -145,18 +148,18 @@ struct TaxCalculatorView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("应纳税额")
-                        .font(.system(size: 15))
+                        .font(.system(size: 16))
                     Spacer()
                     Text(money(result.taxable))
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .monospacedDigit()
                 }
                 HStack(alignment: .firstTextBaseline) {
                     Text("税负率")
-                        .font(.system(size: 15))
+                        .font(.system(size: 16))
                     Spacer()
                     Text(rateText(result.rate))
-                        .font(.system(size: 15))
+                        .font(.system(size: 16))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
@@ -172,7 +175,7 @@ struct TaxCalculatorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label("计算结果", systemImage: "sum")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
         }
     }
 
@@ -180,12 +183,12 @@ struct TaxCalculatorView: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: icon)
                 .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .frame(width: 22)
             Text(label)
-                .font(.system(size: 15))
+                .font(.system(size: 16))
             Spacer()
             Text(money(amount))
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .monospacedDigit()
                 .textSelection(.enabled)
         }
