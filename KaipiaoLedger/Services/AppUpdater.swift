@@ -192,7 +192,20 @@ final class AppUpdater: ObservableObject {
         }
     }
 
+    /// 先查 GitHub API；限流（403/429）或 API 不可用时，降级到 releases.atom 网页解析兜底。
     private func fetchLatest() async throws -> ReleaseInfo {
+        do {
+            return try await fetchViaAPI()
+        } catch let error as UpdateError {
+            if let fallback = await fetchViaAtom() { return fallback }
+            throw error
+        } catch {
+            if let fallback = await fetchViaAtom() { return fallback }
+            throw UpdateError.badResponse(-1)
+        }
+    }
+
+    private func fetchViaAPI() async throws -> ReleaseInfo {
         guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases/latest") else {
             throw UpdateError.badResponse(-1)
         }
@@ -235,6 +248,115 @@ final class AppUpdater: ObservableObject {
 
         return ReleaseInfo(version: version, notes: notes, pageURL: pageURL,
                           assetURL: assetURL, assetSize: assetSize, sha256: sha)
+    }
+
+    // MARK: - 网页兜底（releases.atom）
+
+    /// API 限流（403/429）或不可用时，改抓 GitHub releases.atom（RSS，不占用匿名 API 限额）解析最新版本。
+    private func fetchViaAtom() async -> ReleaseInfo? {
+        guard let atomURL = URL(string: "https://github.com/\(repo)/releases.atom"),
+              let xml = await fetchText(atomURL.absoluteString) else { return nil }
+
+        let entries = allMatches(##"<entry>([\s\S]*?)</entry>"##, in: xml)
+        var picked: (entry: String, tag: String, version: String)?
+        for entry in entries {
+            guard let tag = firstMatch(##"releases/tag/([^"#]+)"##, in: entry),
+                  !kplVersionNumbers(tag).isEmpty else { continue }
+            let version = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+            guard !version.isEmpty else { continue }
+            picked = (entry, tag, version)
+            break
+        }
+        guard let picked else { return nil }
+        let entry = picked.entry, tag = picked.tag, version = picked.version
+
+        var assetURL: URL?
+        if let assetsURL = URL(string: "https://github.com/\(repo)/releases/expanded_assets/\(tag)"),
+           let html = await fetchText(assetsURL.absoluteString) {
+            let links = allMatches(##"href="(/[^"]*/releases/download/[^"]+)"##, in: html)
+            let pairs = links.map { link -> (name: String, url: String) in
+                let name = String(link.split(separator: "/").last ?? "")
+                return (name, "https://github.com" + link)
+            }
+            if let chosen = pickAtomAsset(pairs) { assetURL = URL(string: chosen) }
+        }
+
+        var notes: String?
+        if let raw = firstMatch(#"<content type="html"[^>]*>([\s\S]*?)</content>"#, in: entry) {
+            let text = plainText(fromHTML: raw)
+            if !text.isEmpty { notes = String(text.prefix(1500)) }
+        }
+
+        let pageURL = URL(string: "https://github.com/\(repo)/releases/tag/\(tag)")
+        return ReleaseInfo(version: version, notes: notes, pageURL: pageURL,
+                           assetURL: assetURL, assetSize: nil, sha256: nil)
+    }
+
+    /// dmg > pkg > zip；排除校验文件、文本、截图与其他平台产物。
+    private func pickAtomAsset(_ pairs: [(name: String, url: String)]) -> String? {
+        let banned = ["dsym", ".sha256", ".txt", ".sig", ".json", ".png", ".jpg",
+                      ".apk", ".exe", ".msi"]
+        var best: (Int, String)?
+        for (name, url) in pairs {
+            let n = name.lowercased()
+            if banned.contains(where: { n.contains($0) }) { continue }
+            let score: Int
+            if n.hasSuffix(".dmg") { score = 100 }
+            else if n.hasSuffix(".pkg") { score = 90 }
+            else if n.hasSuffix(".zip") { score = 60 }
+            else { continue }
+            if best == nil || score > best!.0 { best = (score, url) }
+        }
+        return best?.1
+    }
+
+    /// 公共镜像：直连 github.com 不通时（国内常见），把原地址整段拼在镜像前缀后面。
+    private static let webMirrorPrefixes = ["https://gh-proxy.com/", "https://ghproxy.net/"]
+
+    /// 先直连、再逐个镜像，取第一份 200 的文本。
+    private func fetchText(_ urlString: String) async -> String? {
+        var candidates = [urlString]
+        candidates.append(contentsOf: Self.webMirrorPrefixes.map { $0 + urlString })
+        for candidate in candidates {
+            guard let u = URL(string: candidate) else { continue }
+            var req = URLRequest(url: u)
+            req.timeoutInterval = 20
+            req.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15",
+                         forHTTPHeaderField: "User-Agent")
+            guard let (data, resp) = try? await URLSession.shared.data(for: req),
+                  let http = resp as? HTTPURLResponse, http.statusCode == 200,
+                  let text = String(data: data, encoding: .utf8), !text.isEmpty else { continue }
+            return text
+        }
+        return nil
+    }
+
+    private func plainText(fromHTML raw: String) -> String {
+        var s = raw
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&amp;", with: "&")
+        s = s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        s = s.replacingOccurrences(of: "\\*\\*|__|`", with: "", options: .regularExpression)
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func firstMatch(_ pattern: String, in text: String) -> String? {
+        guard let re = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = text as NSString
+        guard let m = re.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)),
+              m.numberOfRanges > 1, m.range(at: 1).location != NSNotFound else { return nil }
+        return ns.substring(with: m.range(at: 1))
+    }
+
+    private func allMatches(_ pattern: String, in text: String) -> [String] {
+        guard let re = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let ns = text as NSString
+        return re.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { m in
+            m.numberOfRanges > 1 ? ns.substring(with: m.range(at: 1)) : ns.substring(with: m.range)
+        }
     }
 
     /// dmg > pkg > zip；排除校验文件、文本、截图与其他平台产物。
