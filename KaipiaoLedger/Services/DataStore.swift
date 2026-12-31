@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 import CryptoKit
 
 @MainActor
@@ -12,7 +13,8 @@ final class DataStore: ObservableObject {
     /// 复制使用频率（按设备分桶），随加密库与 iCloud 同步。
     @Published var usage: UsageTable = [:]
     /// 需跨设备同步的零散录入项（收入成本、交易配对、税费计算器），键为 AppStorage 键名，值为原始字符串。
-    @Published var misc: [String: String] = [:]
+    /// 不参与发布：视图值都由各自 @AppStorage/@State 驱动，录入 misc 不应触发全界面重算。
+    var misc: [String: String] = [:]
 
     /// 参与 iCloud 同步的录入键；偏好类设置（侧边栏不透明度 / 自动检查更新 / 解锁宽限期）不跨设备。
     static let syncedMiscKeys: Set<String> = [
@@ -29,6 +31,8 @@ final class DataStore: ObservableObject {
     private let decoder = JSONDecoder()
     private var toastTask: Task<Void, Never>?
     private var cloudPushTask: Task<Void, Never>?
+    /// 录入/统计变更的防抖落盘任务，避免每敲一个字都全量加密写盘。
+    private var persistTask: Task<Void, Never>?
 
     /// 本机删除时间墓碑：仅防止旧云端快照把刚删条目合并回来，不向其他设备传播删除。
     private var localDeletions: [UUID: Date] = [:]
@@ -56,6 +60,13 @@ final class DataStore: ObservableObject {
 
         encoder.outputFormatting = [.prettyPrinted]
         loadDeletions()
+
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.persist() }
+        }
     }
 
     // MARK: - 解锁 / 锁定
@@ -70,6 +81,7 @@ final class DataStore: ObservableObject {
                 self.companies = normalized(payload.companies)
                 self.usage = payload.usage ?? [:]
                 applyMisc(payload.misc ?? [:])
+                applySeedDefaults()
             } else {
                 // 首次启动：载入打包在 App 内的 seed.json，随即加密落盘。
                 let seed = try loadBundledSeed()
@@ -89,6 +101,8 @@ final class DataStore: ObservableObject {
 
     func lock() {
         cloudPushTask?.cancel()
+        persistTask?.cancel()
+        persist()
         companies = []
         isLocked = true
     }
@@ -135,6 +149,24 @@ final class DataStore: ObservableObject {
             self.loadError = "保存失败：\(error.localizedDescription)"
             return false
         }
+    }
+
+    // MARK: - 防抖落盘
+
+    /// 录入类变更先防抖，1.5 秒内无新改动再整体加密写盘。
+    private func schedulePersist() {
+        persistTask?.cancel()
+        persistTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.persist()
+        }
+    }
+
+    /// 取消防抖并立即落盘：锁定、进入后台、退出前兜底调用。
+    func flushPersist() {
+        persistTask?.cancel()
+        persist()
     }
 
     // MARK: - 增删改
@@ -211,7 +243,7 @@ final class DataStore: ObservableObject {
         devices[deviceID] = mine
         usage[key] = devices
 
-        persist()
+        schedulePersist()
         scheduleCloudPush()
     }
 
@@ -287,7 +319,7 @@ final class DataStore: ObservableObject {
         guard Self.syncedMiscKeys.contains(key) else { return }
         misc[key] = value
         UserDefaults.standard.set(value, forKey: key)
-        persist()
+        schedulePersist()
         scheduleCloudPush()
     }
 
@@ -391,22 +423,39 @@ final class DataStore: ObservableObject {
             cloud.refreshRemotePresence()
             var didMerge = false
 
-            if cloud.remotePresent {
-                let remoteData = try cloud.fetchPlaintext(password: password)
-                let remotePayload = try decoder.decode(LedgerPayload.self, from: remoteData)
-                let merged = merge(local: companies, remote: remotePayload.companies)
+            // 主线程先取不可变快照，后台只碰值类型，不访问隔离状态。
+            let localCompanies = companies
+            let localUsage = usage
+            let localMisc = misc
+            let remoteURL = cloud.fileURL
+            let folderURL = cloud.folderURL
+
+            // 后台读取远端密文并解密（PBKDF2 20 万次 + 文件 IO，避免卡主线程）。
+            var remotePlain: Data?
+            if let url = remoteURL, FileManager.default.fileExists(atPath: url.path) {
+                remotePlain = try await Task.detached {
+                    let blob = try Data(contentsOf: url)
+                    return try CloudCipher.open(blob, password: password)
+                }.value
+            }
+
+            if let plain = remotePlain {
+                // 解码与合并是纯内存计算，数据量小，留在主线程。
+                let remotePayload = try decoder.decode(LedgerPayload.self, from: plain)
+
+                let merged = merge(local: localCompanies, remote: remotePayload.companies)
                 if merged != companies {
                     companies = merged
                     didMerge = true
                 }
 
-                let mergedUsage = mergeUsage(local: usage, remote: remotePayload.usage ?? [:])
+                let mergedUsage = mergeUsage(local: localUsage, remote: remotePayload.usage ?? [:])
                 if mergedUsage != usage {
                     usage = mergedUsage
                     didMerge = true
                 }
 
-                let mergedMisc = mergeMisc(local: misc, remote: remotePayload.misc ?? [:])
+                let mergedMisc = mergeMisc(local: localMisc, remote: remotePayload.misc ?? [:])
                 if mergedMisc != misc {
                     misc = mergedMisc
                     for (key, value) in mergedMisc where Self.syncedMiscKeys.contains(key) {
@@ -417,7 +466,24 @@ final class DataStore: ObservableObject {
             }
 
             if didMerge { persist() }
-            try pushSnapshot(password: password)
+
+            // 后台编码、加密并写回云端（PBKDF2 + 文件 IO，不卡主线程）。
+            let snapshot = SyncSnapshot(companies: companies, usage: usage, misc: misc)
+            try await Task.detached {
+                let payload = LedgerPayload(
+                    schemaVersion: 1,
+                    source: "icloud",
+                    companyCount: snapshot.companies.count,
+                    companies: snapshot.companies,
+                    usage: snapshot.usage,
+                    misc: snapshot.misc
+                )
+                let data = try JSONEncoder().encode(payload)
+                let blob = try CloudCipher.seal(data, password: password)
+                guard let dir = folderURL, let url = remoteURL else { throw CloudSyncError.unavailable }
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try blob.write(to: url, options: [.atomic])
+            }.value
 
             cloud.lastSync = Date()
             cloud.lastError = nil
@@ -427,17 +493,11 @@ final class DataStore: ObservableObject {
         }
     }
 
-    private func pushSnapshot(password: String) throws {
-        let payload = LedgerPayload(
-            schemaVersion: 1,
-            source: "icloud",
-            companyCount: companies.count,
-            companies: companies,
-            usage: usage,
-            misc: misc
-        )
-        let data = try encoder.encode(payload)
-        try cloud.pushPlaintext(data, password: password)
+    /// 传到后台同步任务的不可变快照。
+    private struct SyncSnapshot {
+        let companies: [Company]
+        let usage: UsageTable
+        let misc: [String: String]
     }
 
     /// 按稳定 UUID 合并：修订时间新者胜，远端新增取并集；本机删除墓碑内且远端未更新的不复活。
@@ -508,6 +568,33 @@ final class DataStore: ObservableObject {
     }
 
     // MARK: - 内置数据
+
+    /// 把内置种子里的材料分类等默认条目补齐到本机已有公司：
+    /// 按公司名 + 分类名去重，本地已有则不覆盖，只补缺失项。
+    private func applySeedDefaults() {
+        guard let seed = try? loadBundledSeed() else { return }
+        var changed = false
+        for seedCo in seed.companies {
+            guard let idx = companies.firstIndex(where: { $0.name == seedCo.name }) else { continue }
+            let seedItems = seedCo.items.filter { $0.kind == .material }
+            guard !seedItems.isEmpty else { continue }
+            var local = companies[idx]
+            var added = false
+            for sItem in seedItems {
+                let exists = local.items.contains { $0.kind == .material && $0.label == sItem.label }
+                if !exists {
+                    local.items.append(sItem)
+                    added = true
+                }
+            }
+            if added {
+                local.updatedAt = Date()
+                companies[idx] = local
+                changed = true
+            }
+        }
+        if changed { persist() }
+    }
 
     private func loadBundledSeed() throws -> LedgerPayload {
         guard let url = Bundle.main.url(forResource: "seed", withExtension: "json") else {

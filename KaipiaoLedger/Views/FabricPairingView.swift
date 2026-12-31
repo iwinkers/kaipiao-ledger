@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 单批次：购买数量 / 销售数量（文本录入，允许空批次）。
-struct FabricLot: Identifiable, Codable {
+struct FabricLot: Identifiable, Codable, Equatable {
     var id: String
     var purchase: String
     var sale: String
@@ -14,7 +14,7 @@ struct FabricLot: Identifiable, Codable {
 }
 
 /// 一种布料分组。
-struct FabricGroup: Identifiable, Codable {
+struct FabricGroup: Identifiable, Codable, Equatable {
     /// 每种布料默认预置的批次行数。
     static let defaultLotCount = 10
 
@@ -115,14 +115,39 @@ struct FabricPairingView: View {
     @EnvironmentObject private var store: DataStore
     @AppStorage("fabricGroupsJSON") private var groupsJSON = ""
     @State private var groups: [FabricGroup] = []
+    /// 分组排序结果缓存（只存 id 与合计，不存原始下标，避免增删后下标失效越界）。
+    @State private var orderedGroups: [(id: String, total: Double)] = []
+    /// 操作历史快照栈：变更前入栈，撤回时弹回上一步。
+    @State private var history: [[FabricGroup]] = []
 
-    /// 按「购买合计 + 销售合计」之和降序排列；数量越多越靠前，持平保持原顺序。
-    private var orderedGroups: [(id: String, index: Int, total: Double)] {
-        groups.enumerated().map { offset, group in
+    /// 变更前记录当前快照（值类型深拷贝），上限 50 步。
+    private func pushHistory() {
+        history.append(groups)
+        if history.count > 50 { history.removeFirst() }
+    }
+
+    /// 撤回上一步：弹回最近一次快照并落盘。
+    private func undo() {
+        guard let previous = history.popLast() else { return }
+        groups = previous
+        sync()
+    }
+
+    private func recomputeOrdered() {
+        // 按「购买合计 + 销售合计」之和降序排列；数量越多越靠前，持平保持原顺序。
+        orderedGroups = groups.map { group in
             let match = FabricPairing.match(lots: group.lots)
-            return (id: group.id, index: offset, total: match.purchaseTotal + match.saleTotal)
+            return (id: group.id, total: match.purchaseTotal + match.saleTotal)
         }
         .sorted { $0.total > $1.total }
+    }
+
+    /// 按 id 在 groups 中取安全绑定；元素已被删除时返回常量占位，避免下标越界崩溃。
+    private func binding(forGroup id: String) -> Binding<FabricGroup> {
+        if let idx = groups.firstIndex(where: { $0.id == id }) {
+            return $groups[idx]
+        }
+        return .constant(FabricGroup(name: ""))
     }
 
     var body: some View {
@@ -131,8 +156,18 @@ struct FabricPairingView: View {
                 HStack(spacing: 12) {
                     Text("交易信息")
                         .font(.system(size: 30, weight: .bold))
+                    Button {
+                        undo()
+                    } label: {
+                        Image(systemName: "arrow.uturn.left.circle")
+                            .font(.system(size: 22))
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(history.isEmpty)
+                    .help("撤回上一步操作")
                     Spacer(minLength: 0)
                     Button {
+                        pushHistory()
                         groups.append(FabricGroup(name: "新布料"))
                         sync()
                     } label: {
@@ -142,13 +177,17 @@ struct FabricPairingView: View {
                     .buttonStyle(.borderless)
                     .help("添加一种布料")
                 }
+                .overlay(alignment: .center) {
+                    Text("仰恩")
+                        .font(.system(size: 30, weight: .bold))
+                        .lineLimit(1)
+                }
 
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 16),
-                                    GridItem(.flexible(), spacing: 16),
-                                    GridItem(.flexible(), spacing: 16)],
-                          spacing: 16) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 6),
+                          spacing: 12) {
                     ForEach(orderedGroups, id: \.id) { item in
-                        FabricGroupCard(group: $groups[item.index], onSync: sync, onDeleteGroup: {
+                        FabricGroupCard(group: binding(forGroup: item.id), onSync: sync, onPrepareChange: pushHistory, onDeleteGroup: {
+                            pushHistory()
                             groups.removeAll { $0.id == item.id }
                             sync()
                         })
@@ -164,16 +203,18 @@ struct FabricPairingView: View {
                 }
             }
             .padding(.top, -5)
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 20)
             .padding(.bottom, 28)
-            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
         .navigationTitle("")
         .onAppear {
             if groups.isEmpty { groups = decode(groupsJSON) }
+            recomputeOrdered()
         }
+        .onChange(of: groups) { _, _ in recomputeOrdered() }
     }
 
     // MARK: - 分组卡片
@@ -181,11 +222,23 @@ struct FabricPairingView: View {
     private struct FabricGroupCard: View {
         @Binding var group: FabricGroup
         let onSync: () -> Void
+        let onPrepareChange: () -> Void
         let onDeleteGroup: () -> Void
 
         @State private var confirmDelete = false
+        @State private var cachedMatch: FabricGroupMatch?
+        @State private var matchSignature = ""
 
-        private var match: FabricGroupMatch { FabricPairing.match(lots: group.lots) }
+        private var match: FabricGroupMatch {
+            let signature = group.lots.map { "\($0.purchase)|\($0.sale)" }.joined(separator: ";")
+            if cachedMatch == nil || matchSignature != signature {
+                let result = FabricPairing.match(lots: group.lots)
+                cachedMatch = result
+                matchSignature = signature
+                return result
+            }
+            return cachedMatch!
+        }
 
         var body: some View {
             GroupBox {
@@ -195,6 +248,8 @@ struct FabricPairingView: View {
                         TextField("布料名称", text: $group.name)
                             .font(.system(size: 17, weight: .semibold))
                             .textFieldStyle(.plain)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: false)
                             .onChange(of: group.name) { _, _ in onSync() }
                         Spacer()
                         Button(role: .destructive) {
@@ -207,20 +262,40 @@ struct FabricPairingView: View {
                         .buttonStyle(.borderless)
                         .help("删除这种布料")
                     }
+                    .frame(height: 28)
 
-                    // 批次行
-                    ForEach($group.lots) { $lot in
-                        LotRow(
-                            lot: $lot,
-                            onDelete: {
-                                group.lots.removeAll { $0.id == lot.id }
-                                onSync()
-                            },
-                            onEdit: onSync
-                        )
+                    // 列表头：列标题与批次行两列等宽、文字居中对齐，右侧留删除按钮宽度占位。
+                    HStack(spacing: 10) {
+                        Text("购买数量")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        Text("销售数量")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        Color.clear.frame(width: 24)
+                    }
+                    .frame(height: 18)
+                    .padding(.horizontal, 2)
+
+                    // 批次行：普通 VStack，避免嵌套懒加载在网格内高度塌缩导致展开明细时行高被压扁。
+                    VStack(spacing: 4) {
+                        ForEach($group.lots) { $lot in
+                            LotRow(
+                                lot: $lot,
+                                onDelete: {
+                                    onPrepareChange()
+                                    group.lots.removeAll { $0.id == lot.id }
+                                    onSync()
+                                },
+                                onEdit: onSync
+                            )
+                        }
                     }
 
                     Button {
+                        onPrepareChange()
                         group.lots.append(FabricLot())
                         onSync()
                     } label: {
@@ -347,16 +422,20 @@ struct FabricPairingView: View {
             let onEdit: () -> Void
 
             var body: some View {
-                HStack(spacing: 12) {
-                    TextField("购买数量", text: $lot.purchase)
+                HStack(spacing: 10) {
+                    TextField("", text: $lot.purchase)
                         .textFieldStyle(.plain)
                         .monospacedDigit()
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                         .onChange(of: lot.purchase) { _, _ in onEdit() }
-                    TextField("销售数量", text: $lot.sale)
+                    TextField("", text: $lot.sale)
                         .textFieldStyle(.plain)
                         .monospacedDigit()
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
+                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                         .onChange(of: lot.sale) { _, _ in onEdit() }
                     Button(action: onDelete) {
                         Image(systemName: "minus.circle")
@@ -366,9 +445,8 @@ struct FabricPairingView: View {
                     .help("删除此批次")
                     .frame(width: 24)
                 }
-                .padding(.vertical, 4)
-                .padding(.horizontal, 4)
-                .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                .frame(height: 40)
+                .padding(.horizontal, 2)
             }
         }
 

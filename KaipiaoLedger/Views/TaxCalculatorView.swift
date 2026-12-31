@@ -97,9 +97,10 @@ struct TaxCalculatorView: View {
                     .padding(.horizontal, 4)
             }
             .padding(.top, -5)
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 20)
             .padding(.bottom, 28)
             .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))

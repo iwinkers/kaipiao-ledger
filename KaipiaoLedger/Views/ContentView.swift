@@ -39,12 +39,16 @@ struct ContentView: View {
     @State private var selection: UUID?
     @State private var navItem: NavItem? = .companies
     @State private var showAdd = false
+    /// 搜索 + 频率排序结果缓存，仅在 query / 公司列表 / 使用统计变化时重算。
+    @State private var cachedResults: [Company] = []
     @Environment(\.controlActiveState) private var controlActiveState
     @Environment(\.colorScheme) private var colorScheme
 
-    private var results: [Company] {
+    private var results: [Company] { cachedResults }
+
+    private func recomputeResults() {
         // 列表按复制使用频率排序（无使用记录时回退原始序号）。
-        store.frequencyOrdered(store.search(query))
+        cachedResults = store.frequencyOrdered(store.search(query))
     }
 
     var body: some View {
@@ -90,13 +94,19 @@ struct ContentView: View {
                     .padding(.bottom, 28)
             }
         }
-        .onAppear { NSApp.windows.forEach { $0.title = "" } }
+        .onAppear {
+            NSApp.windows.forEach { $0.title = "" }
+            recomputeResults()
+        }
         .onChange(of: navItem) { _, _ in NSApp.windows.forEach { $0.title = "" } }
+        .onChange(of: query) { _, _ in recomputeResults() }
         .onChange(of: store.companies) { _, _ in
             if let selection, store.company(id: selection) == nil {
                 self.selection = nil
             }
+            recomputeResults()
         }
+        .onChange(of: store.usage) { _, _ in recomputeResults() }
         .task {
             // 进入主界面后稍作延迟再静默检查，避免与解锁/数据加载争抢。
             try? await Task.sleep(nanoseconds: 2_500_000_000)
@@ -192,7 +202,7 @@ struct ContentView: View {
                 .buttonStyle(.borderless)
                 .help("新增一家公司")
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 20)
             .padding(.top, -5)
             .padding(.bottom, 12)
 

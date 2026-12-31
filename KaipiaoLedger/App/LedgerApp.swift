@@ -41,6 +41,10 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            // 退到后台 / 非活跃时先把防抖中的录入落盘，避免丢失。
+            if phase == .inactive || phase == .background {
+                store.flushPersist()
+            }
             // 回到前台且已解锁、已开启同步时，补拉一次云端变更。
             if phase == .active,
                auth.authenticated,

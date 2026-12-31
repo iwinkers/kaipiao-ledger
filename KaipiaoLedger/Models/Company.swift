@@ -8,6 +8,7 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
     case customs
     case tax
     case note
+    case material
     case other
 
     var id: String { rawValue }
@@ -20,6 +21,7 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .customs: return "海关代码"
         case .tax: return "税号"
         case .note: return "备注"
+        case .material: return "材料分类"
         case .other: return "其他"
         }
     }
@@ -32,6 +34,7 @@ enum ItemKind: String, Codable, CaseIterable, Identifiable {
         case .customs: return "globe.asia.australia"
         case .tax: return "building.columns"
         case .note: return "note.text"
+        case .material: return "shippingbox"
         case .other: return "tag"
         }
     }

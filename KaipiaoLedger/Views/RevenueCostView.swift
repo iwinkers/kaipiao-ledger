@@ -78,8 +78,16 @@ struct RevenueCostView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("收入与成本")
-                    .font(.system(size: 30, weight: .bold))
+                HStack {
+                    Text("收入与成本")
+                        .font(.system(size: 30, weight: .bold))
+                    Spacer(minLength: 0)
+                }
+                .overlay(alignment: .center) {
+                    Text("长行")
+                        .font(.system(size: 30, weight: .bold))
+                        .lineLimit(1)
+                }
 
                 HStack(alignment: .top, spacing: 16) {
                     revenueCard
@@ -92,9 +100,10 @@ struct RevenueCostView: View {
                     .padding(.horizontal, 4)
             }
             .padding(.top, -5)
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 20)
             .padding(.bottom, 28)
             .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -146,7 +155,8 @@ struct RevenueCostView: View {
                     onDelete: {
                         rows.wrappedValue.removeAll { $0.id == rows.wrappedValue[idx].id }
                         onSync()
-                    }
+                    },
+                    onEdit: onSync
                 )
             }
             Button {
@@ -172,6 +182,7 @@ struct RevenueCostView: View {
         let placeholder: String
         let canDelete: Bool
         let onDelete: () -> Void
+        let onEdit: () -> Void
 
         var body: some View {
             HStack(spacing: 12) {
@@ -187,6 +198,7 @@ struct RevenueCostView: View {
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: 30)
+                    .onChange(of: row.text) { _, _ in onEdit() }
                 if canDelete {
                     Button(action: onDelete) {
                         Image(systemName: "minus.circle")

@@ -65,10 +65,30 @@ struct CompanyDetailView: View {
                     }
                 }
 
-                if !company.items.isEmpty {
+                if !materialItems.isEmpty {
+                    card(title: "材料分类", symbol: "shippingbox.fill") {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(materialItems) { item in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(item.label.isEmpty ? item.kind.title : item.label)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(.primary)
+                                    Text(item.value)
+                                        .font(.system(size: 14))
+                                        .lineLimit(4)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .textSelection(.enabled)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                }
+
+                if !otherItems.isEmpty {
                     card(title: "账号 · 备注 · 其他", symbol: "creditcard.fill") {
                         VStack(alignment: .leading, spacing: 12) {
-                            ForEach(company.items) { item in
+                            ForEach(otherItems) { item in
                                 InfoRow(
                                     icon: item.kind.symbol,
                                     label: item.label.isEmpty ? item.kind.title : item.label,
@@ -149,6 +169,15 @@ struct CompanyDetailView: View {
 
     private var hasTaxSection: Bool {
         !company.taxNumber.isEmpty || !company.taxPassword.isEmpty || !company.personalTaxPassword.isEmpty
+    }
+
+    /// 材料分类条目单独成组；其余条目归账号 · 备注 · 其他。
+    private var materialItems: [InfoItem] {
+        company.items.filter { $0.kind == .material }
+    }
+
+    private var otherItems: [InfoItem] {
+        company.items.filter { $0.kind != .material }
     }
 
     // MARK: - 卡片容器
