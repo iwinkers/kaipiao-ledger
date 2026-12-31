@@ -73,6 +73,7 @@ struct ContentView: View {
                     .navigationSplitViewColumnWidth(min: 0, ideal: 0, max: 0)
             } else {
                 detail
+                    .background(Color(nsColor: .windowBackgroundColor))
             }
         }
         .sheet(isPresented: $showAdd) {
@@ -94,10 +95,8 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            NSApp.windows.forEach { $0.title = "" }
             recomputeResults()
         }
-        .onChange(of: navItem) { _, _ in NSApp.windows.forEach { $0.title = "" } }
         .onChange(of: query) { _, _ in recomputeResults() }
         .onChange(of: store.companies) { _, _ in
             if let selection, store.company(id: selection) == nil {
@@ -205,8 +204,10 @@ struct ContentView: View {
                 }
             }
             .listStyle(.inset(alternatesRowBackgrounds: true))
+            .scrollContentBackground(.hidden)
         }
         .navigationTitle("")
+        .background(Color(nsColor: .windowBackgroundColor))
         .overlay {
             if results.isEmpty {
                 if !query.isEmpty {

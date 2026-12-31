@@ -1,28 +1,8 @@
 import SwiftUI
 
-@main
-struct LedgerApp: App {
-    @StateObject private var store = DataStore()
-    @StateObject private var auth = AuthManager()
-    @StateObject private var updater = AppUpdater()
-
-    var body: some Scene {
-        WindowGroup {
-            RootView()
-                .environmentObject(store)
-                .environmentObject(auth)
-                .environmentObject(updater)
-                .frame(minWidth: 980, minHeight: 640)
-        }
-        .defaultSize(width: 1180, height: 760)
-        .windowResizability(.contentMinSize)
-    }
-}
-
 struct RootView: View {
     @EnvironmentObject private var store: DataStore
     @EnvironmentObject private var auth: AuthManager
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -35,22 +15,11 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: auth.authenticated)
+        // 统一兜底底色铺到标题栏区域，避免标题栏独立材质与下方内容出现色差。
+        .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
         .onChange(of: auth.authenticated) { _, authenticated in
             if authenticated {
                 store.unlock()
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            // 退到后台 / 非活跃时先把防抖中的录入落盘，避免丢失。
-            if phase == .inactive || phase == .background {
-                store.flushPersist()
-            }
-            // 回到前台且已解锁、已开启同步时，补拉一次云端变更。
-            if phase == .active,
-               auth.authenticated,
-               !store.isLocked,
-               store.cloud.enabled {
-                Task { await store.syncNow() }
             }
         }
         .onAppear {
