@@ -320,8 +320,10 @@ final class AppUpdater: ObservableObject {
 
             statusText = "正在安装并重启…"
             try launchReplaceScript(newApp: app)
-            // 给独立脚本一点启动时间，然后退出自身；脚本等待本进程结束后替换并重新打开。
-            try? await Task.sleep(nanoseconds: 700_000_000)
+            // 先收起更新面板，避免弹出的 sheet 拖住窗口/进程的优雅退出；
+            // 脚本会在短暂等待后主动结束本实例（含 kill -9 兜底），再替换并重新打开新版。
+            presented = false
+            try? await Task.sleep(nanoseconds: 500_000_000)
             NSApp.terminate(nil)
         } catch let error as UpdateError {
             busy = false
@@ -399,7 +401,8 @@ final class AppUpdater: ObservableObject {
         return code == 0
     }
 
-    /// 生成脱离当前进程的替换脚本：等本进程退出 → 暂存新版 → 备份旧版 → 替换 → 去隔离 → 重启。
+    /// 生成脱离当前进程的替换脚本：等待主进程退出（超时主动结束，含 kill -9 兜底）→ 暂存新版
+    /// → 备份旧版 → 上位 → 去隔离 → 重启。脚本自身把输出追加到 replace.log，便于事后定位卡点。
     private func launchReplaceScript(newApp: URL) throws {
         let fm = FileManager.default
         let target = Bundle.main.bundlePath
@@ -417,7 +420,9 @@ final class AppUpdater: ObservableObject {
         let pid = ProcessInfo.processInfo.processIdentifier
 
         let body = """
-        #!/bin/bash
+        #!/bin/sh
+        exec >> \(Self.shellQuote(log.path)) 2>&1
+        echo "[$(date '+%Y-%m-%d %H:%M:%S')] replace start, PID=\(pid)"
         trap '' HUP
         PID=\(pid)
         NEW=\(Self.shellQuote(newApp.path))
@@ -425,48 +430,61 @@ final class AppUpdater: ObservableObject {
         STAGED="$TARGET.new"
         BAK="$TARGET.bak"
 
-        for i in $(seq 1 160); do
-          kill -0 "$PID" 2>/dev/null || break
-          sleep 0.25
-        done
+        # 给主进程短暂优雅退出时间；仍存活则主动结束，避免在运行中的 bundle 上替换。
+        sleep 1.5
+        if kill -0 "$PID" 2>/dev/null; then
+          kill "$PID" 2>/dev/null
+          for i in $(seq 1 20); do
+            kill -0 "$PID" 2>/dev/null || break
+            sleep 0.25
+          done
+          kill -9 "$PID" 2>/dev/null
+        fi
 
-        rm -rf "$STAGED"
+        rm -rf "$STAGED" "$BAK"
         if ! /usr/bin/ditto "$NEW" "$STAGED"; then
-          echo "stage failed" >> \(Self.shellQuote(log.path))
+          echo "[$(date '+%H:%M:%S')] stage failed"
+          exit 21
+        fi
+        if [ ! -d "$STAGED/Contents" ]; then
+          echo "[$(date '+%H:%M:%S')] staged bundle invalid"
+          rm -rf "$STAGED"
           exit 21
         fi
 
         if [ -d "$TARGET" ]; then
           rm -rf "$BAK"
           if ! /bin/mv "$TARGET" "$BAK"; then
-            echo "backup move failed" >> \(Self.shellQuote(log.path))
+            echo "[$(date '+%H:%M:%S')] backup move failed"
             rm -rf "$STAGED"
             exit 22
           fi
         fi
 
         if ! /bin/mv "$STAGED" "$TARGET"; then
-          echo "replace move failed, restoring" >> \(Self.shellQuote(log.path))
+          echo "[$(date '+%H:%M:%S')] replace move failed, restoring"
           [ -d "$BAK" ] && /bin/mv "$BAK" "$TARGET"
           exit 23
         fi
 
         /usr/bin/xattr -dr com.apple.quarantine "$TARGET" 2>/dev/null
         rm -rf "$BAK"
+        echo "[$(date '+%H:%M:%S')] relaunching"
         /usr/bin/open "$TARGET"
+        echo "[$(date '+%H:%M:%S')] done"
         exit 0
         """
         try body.write(to: script, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
 
-        // 用 nohup + 后台方式启动，确保本 App 退出后脚本仍被 launchd 收养继续执行。
-        let launcher = Process()
-        launcher.executableURL = URL(fileURLWithPath: "/bin/bash")
-        launcher.arguments = ["-c",
-            "nohup /bin/bash \(Self.shellQuote(script.path)) >> \(Self.shellQuote(log.path)) 2>&1 &"]
-        launcher.standardOutput = FileHandle.nullDevice
-        launcher.standardError = FileHandle.nullDevice
-        try launcher.run()
+        // 直接以 /bin/sh 运行脚本；脚本自行重定向日志。不 waitUntilExit，
+        // 本进程退出后由 launchd 收养脚本继续完成替换与重启。
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/sh")
+        proc.arguments = [script.path]
+        proc.standardOutput = FileHandle.nullDevice
+        proc.standardError = FileHandle.nullDevice
+        try proc.run()
     }
 
     func openReleasePage() {
