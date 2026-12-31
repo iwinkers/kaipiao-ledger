@@ -181,7 +181,7 @@ struct FabricPairingView: View {
                     // 标题行：名称（固定不可改）+ 删除布料
                     HStack(spacing: 10) {
                         TextField("布料名称", text: $group.name)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .textFieldStyle(.plain)
                             .onChange(of: group.name) { _, _ in onSync() }
                         Spacer()
