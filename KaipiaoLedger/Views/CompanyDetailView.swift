@@ -10,101 +10,108 @@ struct CompanyDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
                 header
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if !company.contacts.isEmpty {
+                            section(title: "联系人", symbol: "person.2.fill") {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    ForEach(company.contacts) { contact in
+                                        HStack(spacing: 12) {
+                                            Image(systemName: "person.crop.circle.fill")
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 20)
+                                            Text(contact.name.isEmpty ? "未命名" : contact.name)
+                                                .frame(width: 96, alignment: .leading)
+                                                .font(.system(size: 15, weight: .medium))
+                                            Text(contact.phone)
+                                                .font(.system(size: 15).monospacedDigit())
+                                                .textSelection(.enabled)
+                                            Spacer()
+                                            CopyIconButton(value: contact.phone,
+                                                           hint: "手机号已复制",
+                                                           companyID: company.id)
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
-                if !company.contacts.isEmpty {
-                    card(title: "联系人", symbol: "person.2.fill") {
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(company.contacts) { contact in
-                                HStack(spacing: 12) {
-                                    Image(systemName: "person.crop.circle.fill")
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 20)
-                                    Text(contact.name.isEmpty ? "未命名" : contact.name)
-                                        .frame(width: 96, alignment: .leading)
-                                        .font(.system(size: 15, weight: .medium))
-                                    Text(contact.phone)
-                                        .font(.system(size: 15).monospacedDigit())
-                                        .textSelection(.enabled)
-                                    Spacer()
-                                    CopyIconButton(value: contact.phone,
-                                                   hint: "手机号已复制",
-                                                   companyID: company.id)
+                        if hasTaxSection {
+                            section(title: "税务信息", symbol: "building.columns.fill") {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    if !company.taxNumber.isEmpty {
+                                        InfoRow(icon: "building.columns",
+                                                label: "国税税号 / 统一社会信用代码",
+                                                value: company.taxNumber,
+                                                companyID: company.id)
+                                    }
+                                    if !company.taxPassword.isEmpty {
+                                        InfoRow(icon: "key",
+                                                label: "国税密码",
+                                                value: company.taxPassword,
+                                                secret: true,
+                                                companyID: company.id)
+                                    }
+                                    if !company.personalTaxPassword.isEmpty {
+                                        InfoRow(icon: "key.fill",
+                                                label: "个税密码",
+                                                value: company.personalTaxPassword,
+                                                secret: true,
+                                                companyID: company.id)
+                                    }
+                                }
+                            }
+                        }
+
+                        if !materialItems.isEmpty {
+                            section(title: "材料分类", symbol: "shippingbox.fill") {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    ForEach(materialItems) { item in
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(item.label.isEmpty ? item.kind.title : item.label)
+                                                .font(.system(size: 14, weight: .semibold))
+                                                .foregroundStyle(.primary)
+                                            Text(item.value)
+                                                .font(.system(size: 14))
+                                                .lineLimit(4)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                                .textSelection(.enabled)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                }
+                            }
+                        }
+
+                        if !otherItems.isEmpty {
+                            section(title: "账号 · 备注 · 其他", symbol: "creditcard.fill") {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    ForEach(otherItems) { item in
+                                        InfoRow(
+                                            icon: item.kind.symbol,
+                                            label: item.label.isEmpty ? item.kind.title : item.label,
+                                            value: item.value,
+                                            secret: item.secret,
+                                            companyID: company.id
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                if hasTaxSection {
-                    card(title: "税务信息", symbol: "building.columns.fill") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if !company.taxNumber.isEmpty {
-                                InfoRow(icon: "building.columns",
-                                        label: "国税税号 / 统一社会信用代码",
-                                        value: company.taxNumber,
-                                        companyID: company.id)
-                            }
-                            if !company.taxPassword.isEmpty {
-                                InfoRow(icon: "key",
-                                        label: "国税密码",
-                                        value: company.taxPassword,
-                                        secret: true,
-                                        companyID: company.id)
-                            }
-                            if !company.personalTaxPassword.isEmpty {
-                                InfoRow(icon: "key.fill",
-                                        label: "个税密码",
-                                        value: company.personalTaxPassword,
-                                        secret: true,
-                                        companyID: company.id)
-                            }
-                        }
-                    }
-                }
-
-                if !materialItems.isEmpty {
-                    card(title: "材料分类", symbol: "shippingbox.fill") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            ForEach(materialItems) { item in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.label.isEmpty ? item.kind.title : item.label)
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(.primary)
-                                    Text(item.value)
-                                        .font(.system(size: 14))
-                                        .lineLimit(4)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .textSelection(.enabled)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                    }
-                }
-
-                if !otherItems.isEmpty {
-                    card(title: "账号 · 备注 · 其他", symbol: "creditcard.fill") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            ForEach(otherItems) { item in
-                                InfoRow(
-                                    icon: item.kind.symbol,
-                                    label: item.label.isEmpty ? item.kind.title : item.label,
-                                    value: item.value,
-                                    secret: item.secret,
-                                    companyID: company.id
-                                )
-                            }
-                        }
-                    }
-                }
-
                 }
                 .padding(.top, -5)
                 .padding(.horizontal, 28)
                 .padding(.bottom, 28)
                 .frame(maxWidth: 560, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -128,21 +135,8 @@ struct CompanyDetailView: View {
     // MARK: - 头部
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(company.name)
-                    .font(.system(size: 30, weight: .bold))
-                    .lineLimit(1)
-                ForEach(company.aliases, id: \.self) { alias in
-                    Text(alias)
-                        .font(.subheadline)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(.quaternary, in: Capsule())
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 0)
+        HStack(spacing: 10) {
+            Spacer()
             Button {
                 showEdit = true
             } label: {
@@ -163,6 +157,21 @@ struct CompanyDetailView: View {
             .help("删除")
         }
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .center) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(company.name)
+                    .font(.system(size: 30, weight: .bold))
+                    .lineLimit(1)
+                ForEach(company.aliases, id: \.self) { alias in
+                    Text(alias)
+                        .font(.subheadline)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(.quaternary, in: Capsule())
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 
     private var hasTaxSection: Bool {
@@ -178,18 +187,15 @@ struct CompanyDetailView: View {
         company.items.filter { $0.kind != .material }
     }
 
-    // MARK: - 卡片容器
+    // MARK: - 分区
 
-    private func card<Content: View>(title: String, symbol: String,
-                                     @ViewBuilder content: () -> Content) -> some View {
-        GroupBox {
-            content()
-                .padding(.horizontal, 12)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } label: {
+    private func section<Content: View>(title: String, symbol: String,
+                                        @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 16, weight: .semibold))
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

@@ -89,7 +89,7 @@ struct RevenueCostView: View {
                         .lineLimit(1)
                 }
 
-                HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
                     revenueCard
                     costCard
                 }
@@ -102,7 +102,7 @@ struct RevenueCostView: View {
             .padding(.top, -5)
             .padding(.horizontal, 20)
             .padding(.bottom, 28)
-            .frame(maxWidth: 900, alignment: .leading)
+            .frame(width: 640, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -121,16 +121,20 @@ struct RevenueCostView: View {
 
     private var revenueCard: some View {
         GroupBox {
-            VStack(alignment: .leading, spacing: 14) {
-                rowGroup(title: "加工收入", rows: $processRows, placeholder: "加工收入金额", icon: "hammer.fill", onSync: syncProcessRows)
-                rowGroup(title: "销售收入", rows: $salesRows, placeholder: "销售收入金额", icon: "cart.fill", onSync: syncSalesRows)
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
+                    rowGroup(title: "加工收入", rows: $processRows, placeholder: "加工收入金额", icon: "hammer.fill", onSync: syncProcessRows)
+                    resultRow(icon: "hammer.fill", label: "加工收入总计", amount: result.processTotal)
+                    resultRow(icon: "sum", label: "加工销售总计", amount: result.grandTotal)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Divider()
-
-                resultRow(icon: "hammer.fill", label: "加工收入总计", amount: result.processTotal)
-                resultRow(icon: "cart.fill", label: "销售收入总计", amount: result.salesTotal)
-                resultRow(icon: "sum", label: "加工销售总计", amount: result.grandTotal)
-                ratioRow(icon: "percent", label: "加工收入占比", ratio: result.processRatio)
+                VStack(alignment: .leading, spacing: 14) {
+                    rowGroup(title: "销售收入", rows: $salesRows, placeholder: "销售收入金额", icon: "cart.fill", onSync: syncSalesRows)
+                    resultRow(icon: "cart.fill", label: "销售收入总计", amount: result.salesTotal)
+                    ratioRow(icon: "percent", label: "加工收入占比", ratio: result.processRatio)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, 0)
             .padding(.trailing, 12)
@@ -191,7 +195,7 @@ struct RevenueCostView: View {
                     .frame(width: 22)
                 Text(label)
                     .font(.system(size: 16))
-                    .frame(width: 132, alignment: .leading)
+                    .frame(width: 76, alignment: .leading)
                 TextField(placeholder, text: $row.text)
                     .font(.system(size: 16))
                     .textFieldStyle(.roundedBorder)
@@ -259,6 +263,7 @@ struct RevenueCostView: View {
                 .frame(width: 22)
             Text(label)
                 .font(.system(size: 16))
+                .lineLimit(1)
             Spacer()
             Text(money(amount))
                 .font(.system(size: 18, weight: .semibold))
@@ -274,6 +279,7 @@ struct RevenueCostView: View {
                 .frame(width: 22)
             Text(label)
                 .font(.system(size: 16))
+                .lineLimit(1)
             Spacer()
             Text(rateText(ratio))
                 .font(.system(size: 16))

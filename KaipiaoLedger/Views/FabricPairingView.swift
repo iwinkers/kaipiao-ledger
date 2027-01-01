@@ -33,34 +33,14 @@ struct FabricGroup: Identifiable, Codable, Equatable {
     }
 }
 
-/// 一笔销售占用某个购买批次的数量。
-struct FabricAllocation {
-    let purchaseIndex: Int // 0 起
-    let qty: Double
-}
-
-/// 一笔销售批次的 FIFO 配对结果。
-struct FabricSaleMatch {
-    let saleIndex: Int // 0 起
-    let saleQty: Double
-    let parts: [FabricAllocation]
-    let shortfall: Double
-}
-
-/// 一种布料的整组配对结果。
+/// 一种布料的整组汇总结果。
 struct FabricGroupMatch {
     let purchaseTotal: Double
     let saleTotal: Double
     let balance: Double // 购买合计 − 销售合计（正为结余库存，负为缺口）
-    let matches: [FabricSaleMatch]
-    let leftover: [(purchaseIndex: Int, remaining: Double)]
 }
 
-/// 布料购买 / 销售批次配对：先进先出，购买整笔不拆。
-///
-/// 一笔购买批次整笔只归属于一处，不拆成几份配给多笔销售；
-/// 一笔销售按先进先出由多笔整批购买相加凑成；全部购买用完仍未满足的部分记为缺口，
-/// 未被任何销售用到的购买批次结转为库存。
+/// 布料购买 / 销售批次汇总。
 enum FabricPairing {
     static func parse(_ text: String) -> Double {
         let cleaned = text.replacingOccurrences(of: ",", with: "")
@@ -70,42 +50,12 @@ enum FabricPairing {
     }
 
     static func match(lots: [FabricLot]) -> FabricGroupMatch {
-        let purchases = lots.map { parse($0.purchase) }
-        let sales = lots.map { parse($0.sale) }
-        var remaining = purchases
-        var matches: [FabricSaleMatch] = []
-
-        for j in sales.indices {
-            var need = sales[j]
-            var parts: [FabricAllocation] = []
-            var covered = 0.0
-            while covered < need - 1e-9 {
-                guard let i = remaining.firstIndex(where: { $0 > 1e-9 }) else { break }
-                let lot = remaining[i]
-                parts.append(FabricAllocation(purchaseIndex: i, qty: lot))
-                remaining[i] = 0
-                covered += lot
-            }
-            matches.append(FabricSaleMatch(
-                saleIndex: j,
-                saleQty: sales[j],
-                parts: parts,
-                shortfall: max(need - covered, 0)
-            ))
-        }
-
-        let leftover = remaining.enumerated()
-            .filter { $0.element > 1e-9 }
-            .map { (purchaseIndex: $0.offset, remaining: $0.element) }
-
-        let purchaseTotal = purchases.reduce(0, +)
-        let saleTotal = sales.reduce(0, +)
+        let purchaseTotal = lots.map { parse($0.purchase) }.reduce(0, +)
+        let saleTotal = lots.map { parse($0.sale) }.reduce(0, +)
         return FabricGroupMatch(
             purchaseTotal: purchaseTotal,
             saleTotal: saleTotal,
-            balance: purchaseTotal - saleTotal,
-            matches: matches,
-            leftover: leftover
+            balance: purchaseTotal - saleTotal
         )
     }
 }
@@ -183,7 +133,8 @@ struct FabricPairingView: View {
                         .lineLimit(1)
                 }
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 6),
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(250), spacing: 12), count: 4),
+                          alignment: .leading,
                           spacing: 12) {
                     ForEach(orderedGroups, id: \.id) { item in
                         FabricGroupCard(group: binding(forGroup: item.id), onSync: sync, onPrepareChange: pushHistory, onDeleteGroup: {
@@ -243,41 +194,44 @@ struct FabricPairingView: View {
         var body: some View {
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
-                    // 标题行：名称（固定不可改）+ 删除布料
-                    HStack(spacing: 10) {
-                        TextField("布料名称", text: $group.name)
-                            .font(.system(size: 17, weight: .semibold))
-                            .textFieldStyle(.plain)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: false, vertical: false)
-                            .onChange(of: group.name) { _, _ in onSync() }
-                        Spacer()
-                        Button(role: .destructive) {
-                            confirmDelete = true
-                        } label: {
-                            Image(systemName: "trash.circle")
-                                .font(.system(size: 21))
-                                .foregroundStyle(.secondary)
+                    // 标题行：名称沿卡片左缘对齐，删除布料置于右上角
+                    Color.clear
+                        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                        .overlay(alignment: .leading) {
+                            TextField("布料名称", text: $group.name)
+                                .font(.system(size: 17, weight: .semibold))
+                                .textFieldStyle(.plain)
+                                .lineLimit(1)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .onChange(of: group.name) { _, _ in onSync() }
                         }
-                        .buttonStyle(.borderless)
-                        .help("删除这种布料")
-                    }
-                    .frame(height: 28)
+                        .overlay(alignment: .trailing) {
+                            Button(role: .destructive) {
+                                confirmDelete = true
+                            } label: {
+                                Image(systemName: "trash.circle")
+                                    .font(.system(size: 21))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("删除这种布料")
+                        }
 
-                    // 列表头：列标题与批次行两列等宽、文字居中对齐，右侧留删除按钮宽度占位。
-                    HStack(spacing: 10) {
-                        Text("购买数量")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                        Text("销售数量")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                        Color.clear.frame(width: 24)
-                    }
-                    .frame(height: 18)
-                    .padding(.horizontal, 2)
+                    // 列表头：购买/销售两列作为一整组在卡片内居中。
+                    Color.clear
+                        .frame(maxWidth: .infinity, minHeight: 18, alignment: .center)
+                        .overlay(alignment: .center) {
+                            HStack(spacing: 12) {
+                                Text("购买数量")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                Text("销售数量")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.horizontal, 2)
 
                     // 批次行：普通 VStack，避免嵌套懒加载在网格内高度塌缩导致展开明细时行高被压扁。
                     VStack(spacing: 4) {
@@ -308,19 +262,10 @@ struct FabricPairingView: View {
 
                     // 合计行
                     totalRow
-
-                    // 配对明细（默认折叠）
-                    DisclosureGroup {
-                        pairingSection
-                    } label: {
-                        Text("批次配对明细")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: 250, alignment: .leading)
             }
             .confirmationDialog(
                 "确定删除「\(group.name)」？",
@@ -341,16 +286,16 @@ struct FabricPairingView: View {
         private var totalRow: some View {
             VStack(alignment: .leading, spacing: 6) {
                 Divider()
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     Text("合计")
                         .font(.system(size: 14, weight: .semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(width: 42, alignment: .leading)
                     Text(amountText(match.purchaseTotal))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(amountText(match.saleTotal))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Color.clear.frame(width: 24)
@@ -371,49 +316,6 @@ struct FabricPairingView: View {
             }
         }
 
-        // MARK: 配对明细
-
-        private var pairingSection: some View {
-            VStack(alignment: .leading, spacing: 8) {
-                let saleMatches = match.matches.filter { $0.saleQty > 1e-9 }
-                if saleMatches.isEmpty && match.leftover.isEmpty {
-                    Text("录入购买 / 销售数量后，这里按先进先出显示各批次的配对关系。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                ForEach(saleMatches, id: \.saleIndex) { sale in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("销售批次 \(sale.saleIndex + 1) · 卖出 \(amountText(sale.saleQty))")
-                            .font(.system(size: 13, weight: .semibold))
-                        if !sale.parts.isEmpty {
-                            VStack(alignment: .leading, spacing: 2) {
-                                ForEach(sale.parts, id: \.purchaseIndex) { part in
-                                    Text("└ 购买批次 \(part.purchaseIndex + 1)，整批 \(amountText(part.qty))")
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.leading, 12)
-                        }
-                        if sale.shortfall > 1e-9 {
-                            Text("超出购买 \(amountText(sale.shortfall))，无对应批次")
-                                .font(.system(size: 12))
-                                .foregroundStyle(.orange)
-                                .padding(.leading, 12)
-                        }
-                    }
-                }
-
-                if !match.leftover.isEmpty {
-                    Text("未配对库存：" + match.leftover.map { "购买批次 \($0.purchaseIndex + 1) 剩 \(amountText($0.remaining))" }.joined(separator: "；"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.leading, 4)
-        }
-
         // MARK: 单批次行
 
         private struct LotRow: View {
@@ -422,18 +324,18 @@ struct FabricPairingView: View {
             let onEdit: () -> Void
 
             var body: some View {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     TextField("", text: $lot.purchase)
                         .textFieldStyle(.plain)
                         .monospacedDigit()
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
                         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                         .onChange(of: lot.purchase) { _, _ in onEdit() }
                     TextField("", text: $lot.sale)
                         .textFieldStyle(.plain)
                         .monospacedDigit()
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
                         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                         .onChange(of: lot.sale) { _, _ in onEdit() }

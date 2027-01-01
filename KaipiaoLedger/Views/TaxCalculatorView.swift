@@ -99,7 +99,7 @@ struct TaxCalculatorView: View {
             .padding(.top, -5)
             .padding(.horizontal, 20)
             .padding(.bottom, 28)
-            .frame(maxWidth: 900, alignment: .leading)
+            .frame(width: 640, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
             .environmentObject(store)
             .environmentObject(auth)
             .environmentObject(updater)
-            .frame(minWidth: 980, minHeight: 640)
+            .frame(minWidth: 1350, minHeight: 640)
         let host = NSHostingController(rootView: root)
         let w = NSWindow(contentViewController: host)
         w.title = ""
@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate {
         toolbar.allowsUserCustomization = false
         w.toolbar = toolbar
 
-        w.minSize = NSSize(width: 980, height: 640)
+        w.minSize = NSSize(width: 1350, height: 640)
         w.setContentSize(NSSize(width: 1180, height: 760))
         w.center()
         mainWindow = w
