@@ -15,6 +15,8 @@ final class DataStore: ObservableObject {
     /// 需跨设备同步的零散录入项（收入成本、交易配对、税费计算器），键为 AppStorage 键名，值为原始字符串。
     /// 不参与发布：视图值都由各自 @AppStorage/@State 驱动，录入 misc 不应触发全界面重算。
     var misc: [String: String] = [:]
+    /// 与 misc 各键对应的最后写入时间（epoch 秒），LWW 合并用；未带时间戳的旧数据记 0。
+    var miscTimes: [String: Double] = [:]
     /// 云端 misc 合并变更的版本号：仅在 syncFromCloud 从远端合并到新值时递增，驱动驻留页面重载 @State。
     @Published var miscVersion = 0
 
@@ -82,14 +84,14 @@ final class DataStore: ObservableObject {
                 let payload = try decoder.decode(LedgerPayload.self, from: plaintext)
                 self.companies = normalized(payload.companies)
                 self.usage = payload.usage ?? [:]
-                applyMisc(payload.misc ?? [:])
+                applyMisc(payload.misc ?? [:], remoteTimes: payload.miscTimes ?? [:])
                 applySeedDefaults()
             } else {
                 // 首次启动：载入打包在 App 内的 seed.json，随即加密落盘。
                 let seed = try loadBundledSeed()
                 self.companies = normalized(seed.companies)
                 self.usage = seed.usage ?? [:]
-                applyMisc(seed.misc ?? [:])
+                applyMisc(seed.misc ?? [:], remoteTimes: seed.miscTimes ?? [:])
                 persist()
             }
             isLocked = false
@@ -141,7 +143,8 @@ final class DataStore: ObservableObject {
                 companyCount: companies.count,
                 companies: companies,
                 usage: usage,
-                misc: misc
+                misc: misc,
+                miscTimes: miscTimes
             )
             let data = try encoder.encode(payload)
             let blob = try Vault.encrypt(data, using: key)
@@ -300,13 +303,16 @@ final class DataStore: ObservableObject {
     // MARK: - 同步录入项（misc）
 
     /// 解锁时把云端快照中的录入项回填到本机：本机已有值则保留本机，缺失项采用云端值。
-    private func applyMisc(_ remote: [String: String]) {
+    private func applyMisc(_ remote: [String: String], remoteTimes: [String: Double]) {
         for key in Self.syncedMiscKeys {
             if let local = UserDefaults.standard.string(forKey: key) {
                 misc[key] = local
+                // 本机旧数据未带时间戳，记 0，交由后续 sync 按时间戳合并。
+                if miscTimes[key] == nil { miscTimes[key] = 0 }
             } else if let remoteValue = remote[key] {
                 UserDefaults.standard.set(remoteValue, forKey: key)
                 misc[key] = remoteValue
+                miscTimes[key] = remoteTimes[key] ?? 0
             }
         }
     }
@@ -316,24 +322,41 @@ final class DataStore: ObservableObject {
         misc[key] ?? UserDefaults.standard.string(forKey: key) ?? ""
     }
 
-    /// 写入一个需同步的录入项：更新内存与 UserDefaults，落盘并防抖推送云端。
+    /// 写入一个需同步的录入项：更新内存与 UserDefaults，打上当前时间戳，落盘并防抖推送云端。
     func setMisc(_ key: String, value: String) {
         guard Self.syncedMiscKeys.contains(key) else { return }
         misc[key] = value
+        miscTimes[key] = Date().timeIntervalSince1970
         UserDefaults.standard.set(value, forKey: key)
         schedulePersist()
         scheduleCloudPush()
     }
 
-    /// 合并两端录入项：本机已写过该键（含主动清空为空串）即以本机为准；仅本机完全没有该键时才采用云端值。
-    private func mergeMisc(local: [String: String], remote: [String: String]) -> [String: String] {
+    /// 合并两端录入项：按最后写入时间（LWW）新者胜；清空也是一次写入，带最新时间戳即可覆盖旧值。
+    /// 时间戳缺失（旧数据记 0）或两端相等时兜底采用云端值，保证存量清空能跨设备对齐。
+    private func mergeMisc(
+        local: [String: String], localTimes: [String: Double],
+        remote: [String: String], remoteTimes: [String: Double]
+    ) -> (misc: [String: String], times: [String: Double]) {
         var result = local
+        var resultTimes = localTimes
         for key in Self.syncedMiscKeys {
-            if local[key] == nil, let remoteValue = remote[key] {
+            let lt = localTimes[key] ?? 0
+            let rt = remoteTimes[key] ?? 0
+            if rt > lt {
+                if let remoteValue = remote[key] {
+                    result[key] = remoteValue
+                    resultTimes[key] = rt
+                }
+            } else if lt > rt {
+                // 保留本机值与时间戳。
+            } else if let remoteValue = remote[key] {
+                // 时间戳相等（含两端都是 0 的旧数据）：兜底采用云端值，使清空/首次对齐能传播；云端无键则保留本机。
                 result[key] = remoteValue
+                resultTimes[key] = rt
             }
         }
-        return result
+        return (result, resultTimes)
     }
 
     private func maxDate(_ a: Date?, _ b: Date?) -> Date? {
@@ -427,6 +450,7 @@ final class DataStore: ObservableObject {
             let localCompanies = companies
             let localUsage = usage
             let localMisc = misc
+            let localMiscTimes = miscTimes
             let remoteURL = cloud.fileURL
             let folderURL = cloud.folderURL
 
@@ -455,10 +479,14 @@ final class DataStore: ObservableObject {
                     didMerge = true
                 }
 
-                let mergedMisc = mergeMisc(local: localMisc, remote: remotePayload.misc ?? [:])
-                if mergedMisc != misc {
-                    misc = mergedMisc
-                    for (key, value) in mergedMisc where Self.syncedMiscKeys.contains(key) {
+                let mergedMisc = mergeMisc(
+                    local: localMisc, localTimes: localMiscTimes,
+                    remote: remotePayload.misc ?? [:], remoteTimes: remotePayload.miscTimes ?? [:]
+                )
+                if mergedMisc.misc != misc || mergedMisc.times != miscTimes {
+                    misc = mergedMisc.misc
+                    miscTimes = mergedMisc.times
+                    for (key, value) in mergedMisc.misc where Self.syncedMiscKeys.contains(key) {
                         UserDefaults.standard.set(value, forKey: key)
                     }
                     didMerge = true
@@ -469,7 +497,7 @@ final class DataStore: ObservableObject {
             if didMerge { persist() }
 
             // 后台编码、加密并写回云端（PBKDF2 + 文件 IO，不卡主线程）。
-            let snapshot = SyncSnapshot(companies: companies, usage: usage, misc: misc)
+            let snapshot = SyncSnapshot(companies: companies, usage: usage, misc: misc, miscTimes: miscTimes)
             try await Task.detached {
                 let payload = LedgerPayload(
                     schemaVersion: 1,
@@ -477,7 +505,8 @@ final class DataStore: ObservableObject {
                     companyCount: snapshot.companies.count,
                     companies: snapshot.companies,
                     usage: snapshot.usage,
-                    misc: snapshot.misc
+                    misc: snapshot.misc,
+                    miscTimes: snapshot.miscTimes
                 )
                 let data = try JSONEncoder().encode(payload)
                 let blob = try CloudCipher.seal(data, password: password)
@@ -499,6 +528,7 @@ final class DataStore: ObservableObject {
         let companies: [Company]
         let usage: UsageTable
         let misc: [String: String]
+        let miscTimes: [String: Double]
     }
 
     /// 按稳定 UUID 合并：修订时间新者胜，远端新增取并集；本机删除墓碑内且远端未更新的不复活。

@@ -142,4 +142,6 @@ struct LedgerPayload: Codable {
     var usage: UsageTable?
     /// 需跨设备同步的零散录入项（收入成本、交易配对、税费计算器），键为 AppStorage 键名，值为原始字符串；旧版本解码为 nil。
     var misc: [String: String]?
+    /// 与 misc 各键对应的最后写入时间（epoch 秒），用于 LWW 合并：清空/新录入带最新时间戳即可覆盖旧值；旧版本解码为 nil。
+    var miscTimes: [String: Double]?
 }
