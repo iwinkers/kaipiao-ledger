@@ -156,6 +156,7 @@ struct FabricPairingView: View {
             .padding(.top, -5)
             .padding(.horizontal, 20)
             .padding(.bottom, 28)
+            .frame(width: 1036, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -218,20 +219,20 @@ struct FabricPairingView: View {
                             .help("删除这种布料")
                         }
 
-                    // 列表头：购买/销售两列作为一整组在卡片内居中。
-                    Color.clear
-                        .frame(maxWidth: .infinity, minHeight: 18, alignment: .center)
-                        .overlay(alignment: .center) {
-                            HStack(spacing: 12) {
-                                Text("购买数量")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                                Text("销售数量")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.horizontal, 2)
+                    // 列表头：购买/销售各对齐到下方对应输入框列的中线。
+                    HStack(spacing: 8) {
+                        Text("购买数量")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        Text("销售数量")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                        Color.clear.frame(width: 24)
+                    }
+                    .frame(minHeight: 18)
+                    .padding(.horizontal, 2)
 
                     // 批次行：普通 VStack，避免嵌套懒加载在网格内高度塌缩导致展开明细时行高被压扁。
                     VStack(spacing: 4) {
@@ -326,18 +327,16 @@ struct FabricPairingView: View {
             var body: some View {
                 HStack(spacing: 8) {
                     TextField("", text: $lot.purchase)
-                        .textFieldStyle(.plain)
+                        .textFieldStyle(.roundedBorder)
                         .monospacedDigit()
-                        .padding(.horizontal, 6)
-                        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                         .onChange(of: lot.purchase) { _, _ in onEdit() }
                     TextField("", text: $lot.sale)
-                        .textFieldStyle(.plain)
+                        .textFieldStyle(.roundedBorder)
                         .monospacedDigit()
-                        .padding(.horizontal, 6)
-                        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
-                        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                         .onChange(of: lot.sale) { _, _ in onEdit() }
                     Button(action: onDelete) {
                         Image(systemName: "minus.circle")
@@ -347,8 +346,9 @@ struct FabricPairingView: View {
                     .help("删除此批次")
                     .frame(width: 24)
                 }
-                .frame(height: 40)
+                .frame(height: 32)
                 .padding(.horizontal, 2)
+                .clipped()
             }
         }
 
