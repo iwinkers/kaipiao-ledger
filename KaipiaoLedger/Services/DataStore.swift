@@ -323,13 +323,11 @@ final class DataStore: ObservableObject {
         scheduleCloudPush()
     }
 
-    /// 合并两端录入项：本机非空则保留本机，本机为空时采用云端值。
+    /// 合并两端录入项：本机已写过该键（含主动清空为空串）即以本机为准；仅本机完全没有该键时才采用云端值。
     private func mergeMisc(local: [String: String], remote: [String: String]) -> [String: String] {
         var result = local
         for key in Self.syncedMiscKeys {
-            let localValue = local[key] ?? ""
-            let remoteValue = remote[key] ?? ""
-            if localValue.isEmpty, !remoteValue.isEmpty {
+            if local[key] == nil, let remoteValue = remote[key] {
                 result[key] = remoteValue
             }
         }
