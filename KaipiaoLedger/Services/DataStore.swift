@@ -15,6 +15,8 @@ final class DataStore: ObservableObject {
     /// 需跨设备同步的零散录入项（收入成本、交易配对、税费计算器），键为 AppStorage 键名，值为原始字符串。
     /// 不参与发布：视图值都由各自 @AppStorage/@State 驱动，录入 misc 不应触发全界面重算。
     var misc: [String: String] = [:]
+    /// 云端 misc 合并变更的版本号：仅在 syncFromCloud 从远端合并到新值时递增，驱动驻留页面重载 @State。
+    @Published var miscVersion = 0
 
     /// 参与 iCloud 同步的录入键；偏好类设置（侧边栏不透明度 / 自动检查更新 / 解锁宽限期）不跨设备。
     static let syncedMiscKeys: Set<String> = [
@@ -460,6 +462,7 @@ final class DataStore: ObservableObject {
                         UserDefaults.standard.set(value, forKey: key)
                     }
                     didMerge = true
+                    miscVersion += 1
                 }
             }
 

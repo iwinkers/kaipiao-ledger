@@ -166,6 +166,10 @@ struct FabricPairingView: View {
             if groups.isEmpty { groups = decode(groupsJSON) }
             recomputeOrdered()
         }
+        .onChange(of: store.miscVersion) { _, _ in
+            groups = decode(groupsJSON)
+            recomputeOrdered()
+        }
         .onChange(of: groups) { _, _ in recomputeOrdered() }
     }
 
@@ -290,14 +294,17 @@ struct FabricPairingView: View {
                 HStack(spacing: 8) {
                     Text("合计")
                         .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
                         .frame(width: 42, alignment: .leading)
                     Text(amountText(match.purchaseTotal))
                         .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(amountText(match.saleTotal))
                         .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Color.clear.frame(width: 24)
                 }
@@ -311,6 +318,7 @@ struct FabricPairingView: View {
                     Text(amountText(abs(match.balance)))
                         .font(.system(size: 13, weight: .semibold))
                         .monospacedDigit()
+                        .lineLimit(1)
                         .foregroundStyle(match.balance >= -1e-9 ? Color.primary : Color.orange)
                 }
                 .padding(.horizontal, 4)

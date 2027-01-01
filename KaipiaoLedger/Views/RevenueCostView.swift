@@ -112,6 +112,10 @@ struct RevenueCostView: View {
             if processRows.isEmpty { processRows = decode(processRowsJSON) }
             if salesRows.isEmpty { salesRows = decode(salesRowsJSON) }
         }
+        .onChange(of: store.miscVersion) { _, _ in
+            processRows = decode(processRowsJSON)
+            salesRows = decode(salesRowsJSON)
+        }
         .onChange(of: productionCostText) { _, newValue in
             store.setMisc("transProductionCost", value: newValue)
         }
@@ -234,6 +238,7 @@ struct RevenueCostView: View {
                     .font(.system(size: 16))
                     .textFieldStyle(.roundedBorder)
                     .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
                     .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                     .onChange(of: row.text) { _, _ in onEdit() }
                 if canDelete {
@@ -296,6 +301,7 @@ struct RevenueCostView: View {
             Text(money(amount))
                 .font(.system(size: 18, weight: .semibold))
                 .monospacedDigit()
+                .lineLimit(1)
                 .textSelection(.enabled)
         }
     }
@@ -324,7 +330,11 @@ struct RevenueCostView: View {
             Text(money(amount))
                 .font(.system(size: 18, weight: .semibold))
                 .monospacedDigit()
+                .lineLimit(1)
                 .textSelection(.enabled)
+            Image(systemName: "minus.circle")
+                .opacity(0)
+                .frame(width: 24, height: 24)
         }
     }
 
@@ -340,7 +350,11 @@ struct RevenueCostView: View {
             Text(rateText(ratio))
                 .font(.system(size: 16))
                 .monospacedDigit()
+                .lineLimit(1)
                 .foregroundStyle(.secondary)
+            Image(systemName: "minus.circle")
+                .opacity(0)
+                .frame(width: 24, height: 24)
         }
     }
 
