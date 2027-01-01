@@ -9,9 +9,7 @@ struct CompanyDetailView: View {
 
     var body: some View {
         ScrollView {
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
-                VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
                 header
 
                 if !company.contacts.isEmpty {
@@ -105,28 +103,11 @@ struct CompanyDetailView: View {
                 .padding(.top, -5)
                 .padding(.horizontal, 28)
                 .padding(.bottom, 28)
-                .frame(maxWidth: 900, alignment: .leading)
-                Spacer(minLength: 0)
-            }
+                .frame(maxWidth: 560, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    showEdit = true
-                } label: {
-                    Label("编辑", systemImage: "square.and.pencil")
-                }
-            }
-            ToolbarItem {
-                Button(role: .destructive) {
-                    confirmDelete = true
-                } label: {
-                    Label("删除", systemImage: "trash")
-                }
-            }
-        }
         .sheet(isPresented: $showEdit) {
             EditCompanyView(company: company)
         }
@@ -147,8 +128,7 @@ struct CompanyDetailView: View {
     // MARK: - 头部
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Spacer(minLength: 0)
+        HStack(alignment: .center, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(company.name)
                     .font(.system(size: 30, weight: .bold))
@@ -163,6 +143,24 @@ struct CompanyDetailView: View {
                 }
             }
             Spacer(minLength: 0)
+            Button {
+                showEdit = true
+            } label: {
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 16, weight: .medium))
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.borderless)
+            .help("编辑")
+            Button(role: .destructive) {
+                confirmDelete = true
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 16, weight: .medium))
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.borderless)
+            .help("删除")
         }
         .frame(maxWidth: .infinity)
     }
