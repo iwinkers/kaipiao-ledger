@@ -71,10 +71,11 @@ struct CompanyDetailView: View {
                                     ForEach(materialItems) { item in
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(item.label.isEmpty ? item.kind.title : item.label)
-                                                .font(.system(size: 14, weight: .semibold))
+                                                .font(.system(size: 15, weight: .bold))
                                                 .foregroundStyle(.primary)
                                             Text(item.value)
                                                 .font(.system(size: 14))
+                                                .foregroundStyle(.secondary)
                                                 .lineLimit(4)
                                                 .fixedSize(horizontal: false, vertical: true)
                                                 .textSelection(.enabled)
