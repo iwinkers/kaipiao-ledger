@@ -23,6 +23,7 @@
 		956926871896C0EE216AE785 /* LockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7351005858806E712DDD84C /* LockView.swift */; };
 		9A465F29920CF6B9B6804C80 /* Company.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F70E7D382FFEEB9B82F58B9 /* Company.swift */; };
 		A033F25C81605DDC9BAFD193 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE890514D9A29B9AB11545BA /* ContentView.swift */; };
+		A8ACC72CE8F459245BA3C2C0 /* TaxAuxiliaryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D28EB86B8F736A0ABCC01F1 /* TaxAuxiliaryViews.swift */; };
 		ADB3C49D381335581F3C6B34 /* FabricPairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C102BA0E286254A99791CC7F /* FabricPairingView.swift */; };
 		AE20909A1EFA5258D07CA127 /* AmountInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A8A1E78BBDF7336CCD6A7B /* AmountInput.swift */; };
 		B27EE0660CD510719AC6CA2C /* brand-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 87F14171CB2FA66ABE142FFF /* brand-dark.png */; };
@@ -40,6 +41,7 @@
 		234DE8BFC240AFF6752F712E /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManager.swift; sourceTree = "<group>"; };
 		3A520FB67D5C82CABFC4925B /* Vault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Vault.swift; sourceTree = "<group>"; };
 		3BBD6CBF20B16CD0BBF0A15D /* LedgerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerApp.swift; sourceTree = "<group>"; };
+		3D28EB86B8F736A0ABCC01F1 /* TaxAuxiliaryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaxAuxiliaryViews.swift; sourceTree = "<group>"; };
 		4BB952EF463B026B08C1A90B /* KaipiaoLedger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KaipiaoLedger.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E41F46B6D75DB5F19334EB8 /* DataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataStore.swift; sourceTree = "<group>"; };
 		612DE56855CE1DD7E0E0BDB5 /* EditCompanyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCompanyView.swift; sourceTree = "<group>"; };
@@ -122,6 +124,7 @@
 				D7351005858806E712DDD84C /* LockView.swift */,
 				81649CD7EF63650CF9C52E32 /* RevenueCostView.swift */,
 				B5E282816F69F69E87082298 /* Sidebar.swift */,
+				3D28EB86B8F736A0ABCC01F1 /* TaxAuxiliaryViews.swift */,
 				980ECBABEBB84415BF7A6EDB /* TaxCalculatorView.swift */,
 				1C657DD628EA536278B66218 /* UpdateView.swift */,
 			);
@@ -242,6 +245,7 @@
 				956926871896C0EE216AE785 /* LockView.swift in Sources */,
 				D66CB059D29D9408B3210FD1 /* RevenueCostView.swift in Sources */,
 				B7BB42FE7DB75CFDEDE14FDE /* Sidebar.swift in Sources */,
+				A8ACC72CE8F459245BA3C2C0 /* TaxAuxiliaryViews.swift in Sources */,
 				680A6569690A43324B52ED4A /* TaxCalculatorView.swift in Sources */,
 				3BA2145D59A4AE2207C62496 /* UpdateView.swift in Sources */,
 				5F6406304FB2FB0149F8448F /* Vault.swift in Sources */,
@@ -303,7 +307,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 43;
+				CURRENT_PROJECT_VERSION = 44;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = QPYM3F5A3Y;
 				ENABLE_APP_SANDBOX = NO;
@@ -325,7 +329,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.30;
+				MARKETING_VERSION = 1.5.31;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -374,7 +378,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 43;
+				CURRENT_PROJECT_VERSION = 44;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = QPYM3F5A3Y;
 				ENABLE_APP_SANDBOX = NO;
@@ -390,7 +394,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.30;
+				MARKETING_VERSION = 1.5.31;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = KaipiaoLedger;

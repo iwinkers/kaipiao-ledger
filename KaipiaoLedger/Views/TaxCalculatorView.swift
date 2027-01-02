@@ -95,6 +95,14 @@ struct TaxCalculatorView: View {
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
+
+                Divider()
+
+                StampTaxView()
+
+                Divider()
+
+                EnterpriseIncomeTaxView()
             }
             .padding(.top, -5)
             .padding(.horizontal, 20)

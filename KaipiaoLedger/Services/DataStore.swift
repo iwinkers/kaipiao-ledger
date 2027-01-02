@@ -24,7 +24,9 @@ final class DataStore: ObservableObject {
     static let syncedMiscKeys: Set<String> = [
         "transProductionCost", "transProcessRows", "transSalesRows",
         "fabricGroupsJSON",
-        "taxCalcOutputVAT", "taxCalcInputVAT", "taxCalcSales", "taxCalcRetained"
+        "taxCalcOutputVAT", "taxCalcInputVAT", "taxCalcSales", "taxCalcRetained",
+        "stampInputCurrent", "stampInputPrevious", "stampSalesCurrent", "stampSalesPrevious",
+        "eitProfit"
     ]
 
     let cloud = CloudSync()
