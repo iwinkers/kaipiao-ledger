@@ -250,12 +250,16 @@ struct AppSettingsView: View {
 
     private var cloud: CloudSync { store.cloud }
 
-    private var timeText: String {
-        guard let date = cloud.lastSync else { return "尚未同步" }
+    private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "MM月dd日 HH:mm"
-        return "上次同步 \(f.string(from: date))"
+        return f
+    }()
+
+    private var timeText: String {
+        guard let date = cloud.lastSync else { return "尚未同步" }
+        return "上次同步 \(Self.dateFormatter.string(from: date))"
     }
 
     var body: some View {
@@ -366,16 +370,13 @@ struct AppSettingsView: View {
 
     private var graceStatusText: String? {
         guard graceHours > 0 else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "MM月dd日 HH:mm"
 
         guard let grantDate else {
             return "下次成功验证后开始计算 \(graceHours) 小时免密期。"
         }
         let expire = grantDate.addingTimeInterval(TimeInterval(graceHours) * 3600)
         if expire > Date() {
-            return "上次验证 \(formatter.string(from: grantDate))，免密至 \(formatter.string(from: expire))。"
+            return "上次验证 \(Self.dateFormatter.string(from: grantDate))，免密至 \(Self.dateFormatter.string(from: expire))。"
         }
         return "免密期已过，下次打开需验证。"
     }
@@ -417,10 +418,7 @@ struct AppSettingsView: View {
 
     private var lastCheckText: String? {
         guard let date = updater.lastCheckDate else { return nil }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "MM月dd日 HH:mm"
-        return "上次检查 \(f.string(from: date))"
+        return "上次检查 \(Self.dateFormatter.string(from: date))"
     }
 
     // MARK: iCloud

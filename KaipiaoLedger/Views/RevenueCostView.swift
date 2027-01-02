@@ -234,7 +234,7 @@ struct RevenueCostView: View {
                     .font(.system(size: 16))
                     .lineLimit(1)
                     .frame(width: 96, alignment: .leading)
-                TextField(placeholder, text: $row.text)
+                TextField(placeholder, text: AmountInput.binding($row.text))
                     .font(.system(size: 16))
                     .textFieldStyle(.roundedBorder)
                     .monospacedDigit()
@@ -285,7 +285,7 @@ struct RevenueCostView: View {
     private func costField(icon: String, label: String, text: Binding<String>, placeholder: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             labelRow(icon: icon, label: label)
-            TextField(placeholder, text: text)
+            TextField(placeholder, text: AmountInput.binding(text))
                 .font(.system(size: 16))
                 .textFieldStyle(.roundedBorder)
                 .monospacedDigit()

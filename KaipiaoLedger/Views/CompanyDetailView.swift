@@ -271,13 +271,18 @@ struct CopyIconButton: View {
 
     @EnvironmentObject private var store: DataStore
     @State private var done = false
+    @State private var resetTask: Task<Void, Never>?
 
     var body: some View {
         Button {
             store.copy(value, hint: hint, companyID: companyID)
+            resetTask?.cancel()
             withAnimation(.easeOut(duration: 0.15)) { done = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                withAnimation(.easeIn(duration: 0.2)) { done = false }
+            resetTask = Task {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                await MainActor.run {
+                    withAnimation(.easeIn(duration: 0.2)) { done = false }
+                }
             }
         } label: {
             Image(systemName: done ? "checkmark" : "doc.on.doc")
@@ -287,5 +292,6 @@ struct CopyIconButton: View {
         .buttonStyle(.borderless)
         .help("复制")
         .disabled(value.isEmpty)
+        .onDisappear { resetTask?.cancel() }
     }
 }

@@ -50,8 +50,12 @@ enum FabricPairing {
     }
 
     static func match(lots: [FabricLot]) -> FabricGroupMatch {
-        let purchaseTotal = lots.map { parse($0.purchase) }.reduce(0, +)
-        let saleTotal = lots.map { parse($0.sale) }.reduce(0, +)
+        var purchaseTotal = 0.0
+        var saleTotal = 0.0
+        for lot in lots {
+            purchaseTotal += parse(lot.purchase)
+            saleTotal += parse(lot.sale)
+        }
         return FabricGroupMatch(
             purchaseTotal: purchaseTotal,
             saleTotal: saleTotal,
@@ -334,13 +338,13 @@ struct FabricPairingView: View {
 
             var body: some View {
                 HStack(spacing: 8) {
-                    TextField("", text: $lot.purchase)
+                    TextField("", text: AmountInput.binding($lot.purchase, allowNegative: false))
                         .textFieldStyle(.roundedBorder)
                         .monospacedDigit()
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                         .onChange(of: lot.purchase) { _, _ in onEdit() }
-                    TextField("", text: $lot.sale)
+                    TextField("", text: AmountInput.binding($lot.sale, allowNegative: false))
                         .textFieldStyle(.roundedBorder)
                         .monospacedDigit()
                         .lineLimit(1)

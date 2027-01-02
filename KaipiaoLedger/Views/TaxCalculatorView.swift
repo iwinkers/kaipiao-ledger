@@ -139,7 +139,7 @@ struct TaxCalculatorView: View {
             Text(label)
                 .font(.system(size: 16))
                 .frame(width: 116, alignment: .leading)
-            TextField(placeholder, text: text)
+            TextField(placeholder, text: AmountInput.binding(text))
                 .font(.system(size: 16))
                 .textFieldStyle(.roundedBorder)
                 .monospacedDigit()

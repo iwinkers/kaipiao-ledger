@@ -7,7 +7,6 @@ import Security
 /// iCloud 同步错误。
 enum CloudSyncError: LocalizedError {
     case unavailable
-    case remoteMissing
     case noPassword
     case wrongPassword
     case corrupt
@@ -17,8 +16,6 @@ enum CloudSyncError: LocalizedError {
         switch self {
         case .unavailable:
             return "iCloud 云盘不可用：请在系统设置中登录 Apple ID 并开启 iCloud 云盘。"
-        case .remoteMissing:
-            return "iCloud 中还没有同步数据。"
         case .noPassword:
             return "缺少本机保存的同步密码，请重新输入。"
         case .wrongPassword:
@@ -117,41 +114,6 @@ final class CloudSync: ObservableObject {
 
     func clearPassword() {
         KeychainStore.delete(account: KeychainStore.Account.syncPassword)
-    }
-
-    // MARK: - 云端读写
-
-    /// 读取并解密云端快照，返回 LedgerPayload 的 JSON 数据。
-    func fetchPlaintext(password: String) throws -> Data {
-        guard isAvailable else { throw CloudSyncError.unavailable }
-        guard let url = fileURL,
-              FileManager.default.fileExists(atPath: url.path) else {
-            throw CloudSyncError.remoteMissing
-        }
-        let fileData: Data
-        do {
-            fileData = try Data(contentsOf: url)
-        } catch {
-            throw CloudSyncError.writeFailed(error.localizedDescription)
-        }
-        return try CloudCipher.open(fileData, password: password)
-    }
-
-    /// 加密并原子写入云端快照。
-    func pushPlaintext(_ plaintext: Data, password: String) throws {
-        guard isAvailable, let dir = folderURL, let url = fileURL else {
-            throw CloudSyncError.unavailable
-        }
-        do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let blob = try CloudCipher.seal(plaintext, password: password)
-            try blob.write(to: url, options: [.atomic])
-            refreshRemotePresence()
-        } catch let error as CloudSyncError {
-            throw error
-        } catch {
-            throw CloudSyncError.writeFailed(error.localizedDescription)
-        }
     }
 }
 

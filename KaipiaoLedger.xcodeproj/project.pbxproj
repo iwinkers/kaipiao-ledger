@@ -24,6 +24,7 @@
 		9A465F29920CF6B9B6804C80 /* Company.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F70E7D382FFEEB9B82F58B9 /* Company.swift */; };
 		A033F25C81605DDC9BAFD193 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE890514D9A29B9AB11545BA /* ContentView.swift */; };
 		ADB3C49D381335581F3C6B34 /* FabricPairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C102BA0E286254A99791CC7F /* FabricPairingView.swift */; };
+		AE20909A1EFA5258D07CA127 /* AmountInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A8A1E78BBDF7336CCD6A7B /* AmountInput.swift */; };
 		B27EE0660CD510719AC6CA2C /* brand-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 87F14171CB2FA66ABE142FFF /* brand-dark.png */; };
 		B7BB42FE7DB75CFDEDE14FDE /* Sidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E282816F69F69E87082298 /* Sidebar.swift */; };
 		C3D37AA78023A473326A6AA8 /* DataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E41F46B6D75DB5F19334EB8 /* DataStore.swift */; };
@@ -43,6 +44,7 @@
 		5E41F46B6D75DB5F19334EB8 /* DataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataStore.swift; sourceTree = "<group>"; };
 		612DE56855CE1DD7E0E0BDB5 /* EditCompanyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditCompanyView.swift; sourceTree = "<group>"; };
 		629142CDD8A6A8EA5E0B565A /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		76A8A1E78BBDF7336CCD6A7B /* AmountInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmountInput.swift; sourceTree = "<group>"; };
 		7CD187DE6F578CE2C9C0E818 /* AppMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMain.swift; sourceTree = "<group>"; };
 		81649CD7EF63650CF9C52E32 /* RevenueCostView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevenueCostView.swift; sourceTree = "<group>"; };
 		87F14171CB2FA66ABE142FFF /* brand-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "brand-dark.png"; sourceTree = "<group>"; };
@@ -84,6 +86,7 @@
 		2B7DCA56655E22DD9338CE3F /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				76A8A1E78BBDF7336CCD6A7B /* AmountInput.swift */,
 				0F70E7D382FFEEB9B82F58B9 /* Company.swift */,
 			);
 			path = Models;
@@ -222,6 +225,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AE20909A1EFA5258D07CA127 /* AmountInput.swift in Sources */,
 				FE590124A424FDF87443C624 /* AppDelegate.swift in Sources */,
 				5D8136B09EDABB1D45A0B557 /* AppMain.swift in Sources */,
 				03A740AD55911521C39ABF05 /* AppUpdater.swift in Sources */,
@@ -299,7 +303,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 42;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = QPYM3F5A3Y;
 				ENABLE_APP_SANDBOX = NO;
@@ -321,7 +325,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.28;
+				MARKETING_VERSION = 1.5.29;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -370,7 +374,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 42;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = QPYM3F5A3Y;
 				ENABLE_APP_SANDBOX = NO;
@@ -386,7 +390,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.28;
+				MARKETING_VERSION = 1.5.29;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = KaipiaoLedger;

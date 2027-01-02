@@ -37,6 +37,8 @@ final class DataStore: ObservableObject {
     private var cloudPushTask: Task<Void, Never>?
     /// 录入/统计变更的防抖落盘任务，避免每敲一个字都全量加密写盘。
     private var persistTask: Task<Void, Never>?
+    /// 内置种子解码缓存（发布包无 seed.json 时为空兜底，不缓存）。
+    private var cachedSeed: LedgerPayload?
 
     /// 本机删除时间墓碑：仅防止旧云端快照把刚删条目合并回来，不向其他设备传播删除。
     private var localDeletions: [UUID: Date] = [:]
@@ -64,13 +66,6 @@ final class DataStore: ObservableObject {
 
         encoder.outputFormatting = [.prettyPrinted]
         loadDeletions()
-
-        NotificationCenter.default.addObserver(
-            forName: NSApplication.willTerminateNotification,
-            object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.persist() }
-        }
     }
 
     // MARK: - 解锁 / 锁定
@@ -252,26 +247,25 @@ final class DataStore: ObservableObject {
         scheduleCloudPush()
     }
 
-    /// 所有设备累计的复制次数。
-    func totalUseCount(_ companyID: UUID) -> Int {
-        usage[companyID.uuidString]?.values.reduce(0) { $0 + $1.count } ?? 0
-    }
-
-    /// 最近一次复制时间（取各设备最大值）。
-    func lastUsedAt(_ companyID: UUID) -> Date? {
-        usage[companyID.uuidString]?.values.compactMap(\.lastUsedAt).max()
-    }
-
     /// 列表展示排序：使用次数降序 → 最近使用降序 → 原始序号 → 名称。
     /// 无使用记录时退化为原始序号顺序，避免初次启用时列表乱跳。
     func frequencyOrdered(_ input: [Company]) -> [Company] {
-        input.sorted { a, b in
-            let ca = totalUseCount(a.id)
-            let cb = totalUseCount(b.id)
+        // 预计算每家公司的次数与最近时间，排序闭包内直接查表，避免 O(n²) 重复遍历设备桶。
+        var info: [UUID: (count: Int, last: Date?)] = [:]
+        info.reserveCapacity(input.count)
+        for company in input {
+            let devices = usage[company.id.uuidString] ?? [:]
+            let count = devices.values.reduce(0) { $0 + $1.count }
+            let last = devices.values.compactMap(\.lastUsedAt).max()
+            info[company.id] = (count, last)
+        }
+        return input.sorted { a, b in
+            let ca = info[a.id]?.count ?? 0
+            let cb = info[b.id]?.count ?? 0
             if ca != cb { return ca > cb }
 
-            let la = lastUsedAt(a.id) ?? .distantPast
-            let lb = lastUsedAt(b.id) ?? .distantPast
+            let la = info[a.id]?.last ?? .distantPast
+            let lb = info[b.id]?.last ?? .distantPast
             if la != lb { return la > lb }
 
             if a.order != b.order { return a.order < b.order }
@@ -315,11 +309,6 @@ final class DataStore: ObservableObject {
                 miscTimes[key] = remoteTimes[key] ?? 0
             }
         }
-    }
-
-    /// 读取一个需同步的录入项。
-    func miscValue(_ key: String) -> String {
-        misc[key] ?? UserDefaults.standard.string(forKey: key) ?? ""
     }
 
     /// 写入一个需同步的录入项：更新内存与 UserDefaults，打上当前时间戳，落盘并防抖推送云端。
@@ -628,6 +617,7 @@ final class DataStore: ObservableObject {
     }
 
     private func loadBundledSeed() throws -> LedgerPayload {
+        if let cachedSeed { return cachedSeed }
         guard let url = Bundle.main.url(forResource: "seed", withExtension: "json") else {
             // 未随包提供真实种子数据（如开源仓库 / 去数据化安装包）时以空库启动；
             // 数据由 iCloud 同步或本机加密库提供，也可自行放置 seed.json 后构建。
@@ -638,7 +628,9 @@ final class DataStore: ObservableObject {
                 companies: []
             )
         }
-        return try decoder.decode(LedgerPayload.self, from: Data(contentsOf: url))
+        let decoded = try decoder.decode(LedgerPayload.self, from: Data(contentsOf: url))
+        cachedSeed = decoded
+        return decoded
     }
 
     #if DEBUG
